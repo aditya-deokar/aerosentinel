@@ -77,3 +77,20 @@
   - Gardener straight walk (`F04–F06`): `0` alerts
   - Midnight intruder (`F25–F28`): 1 deduplicated `after_hours_person` (`['F25','F26','F27','F28']`, `CRITICAL`) + 1 deduplicated `loitering` (`['F27','F28']`, `CRITICAL`)
   - Low battery (`18%`): `HIGH` in flight, `0` alerts when charging on dock
+
+---
+
+## Entry #07 — Phase 06: 5-Node LangGraph Pipeline & Cross-Frame Memory
+- **Timestamp:** 2026-12-27 00:24 IST
+- **Thinking before prompting:**
+  - Modeled the 5-node LangGraph `StateGraph` (`observe -> fuse -> memory -> security_analyst -> persist_and_alert`) after `evISR_Intelligence/agents/swarm_graph.py` with typed `AnalysisState`.
+  - Only invoke LLM alert enrichment when a deterministic rule actually fires — avoids wasting ~75% of LLM calls on quiet patrol frames.
+  - Added negation stripping in the deterministic fallback extractor so phrases like *"no people or vehicles"* never create phantom detections.
+- **Two real bugs caught during end-to-end verification:**
+  1. **Visit-count false increment on exit:** Naive `gap > 30 min` counted `F12` (`12:00`, Blue Ford F150 *leaving* after being parked since `09:06`) as Visit #2, making `F16` (`16:40` return) Visit #3! Fixed by checking `activity not in ("exiting", "parked")` before incrementing `visit_count`.
+  2. **Display name omission:** `_build_display_name()` printed `"Unattended Black at garage"` when `color="black"` and `make_model=None`. Fixed to always include `object_type` (`"Black Backpack"`).
+- **Verification:**
+  - `blue_ford_f150`: `visit_count == 2`, frames `['F07', 'F08', 'F09', 'F12', 'F13', 'F16', 'F17', 'F18']`
+  - Normal frames `F01–F06`, `F10–F13`, `F21–F22`: `0` alerts
+  - All 10 expected deduplicated alerts produced across `demo-24h` (4 `CRITICAL`, 1 `HIGH`, 5 `MEDIUM`)
+  - Real aerial video session (`aerial-sample-1`): 12 frames, 4 entities, `0` false alerts
