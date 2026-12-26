@@ -16,3 +16,15 @@
 - **Key refinements / rejections:**
   - Excluded `torch`, `ultralytics`, and `opencv` from runtime `backend/requirements.txt` so cloud deployments stay tiny; isolated CV dependencies for Phase 03 offline video extraction.
   - Normalized `CORS_ORIGINS` parsing to strip trailing slashes (avoids silent CORS mismatch on Vercel origins).
+
+---
+
+## Entry #02 — Phase 01: Schemas, SQLite WAL + FTS5 & Hybrid RRF Index
+- **Timestamp:** 2026-12-27 00:05 IST
+- **Thinking before prompting:**
+  - Wanted one clean domain schema aligned with FlytBase's telemetry vocabulary (`flytbase-ahc-swe-qa-hackathon/protocol/src/index.ts`), plus normalized `0–1` ground-plane `foot_point_norm` from `hawkeye-lite`.
+  - Enabled all three search modes (`keyword`, `vector`, `hybrid` with Reciprocal Rank Fusion `k=60`) right inside `db.py` so Phase 09 retrieval experiments and the Frame Explorer toggle reuse the exact same production code path.
+  - Guarded against two subtle bugs upfront: (1) dimension mismatch if stored frames used fallback 128-dim vectors while queries use Gemini embeddings, and (2) salted Python `hash()` changing vectors across restarts (used `BLAKE2b` instead).
+- **Prompt given:**
+  > *"Implement Phase 01 inside aerosentinel/backend/app/: schemas.py, embeddings.py (Gemini + deterministic synonym-hash fallback), and db.py (SQLite WAL + FTS5 + Hybrid RRF k=60 search)."*
+- **Verification:** Passed inline test covering all 3 search modes (`truck` / `pickup truck`), FTS5 punctuation safety (`what's near the gate?!`), time/zone/`alerts_only` filters, and cross-session `reset_session()` isolation.
