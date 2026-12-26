@@ -1,0 +1,220 @@
+{
+  "generated_at": "2026-12-27T00:22:28",
+  "dataset": "demo_session.json (30 frames)",
+  "exp1_alerting": {
+    "name": "Experiment 1: Alerting Strategy (30-frame ground truth)",
+    "baseline_type": "offline_stateless_baseline",
+    "strategies": [
+      {
+        "name": "Stateless Single-Frame (No Memory)",
+        "tp": 14,
+        "fp": 6,
+        "fn": 4,
+        "precision": 0.7,
+        "recall": 0.7778,
+        "f1": 0.7368,
+        "avg_latency_ms": 0.01,
+        "enrichment_llm_calls": 30
+      },
+      {
+        "name": "Rules + Memory (Fallback)",
+        "tp": 18,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "avg_latency_ms": 5.46,
+        "enrichment_llm_calls": 0
+      },
+      {
+        "name": "Hybrid (Rules + Selective LLM)",
+        "tp": 18,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "avg_latency_ms": 5.46,
+        "enrichment_llm_calls": 18,
+        "triggered_frames": 14,
+        "call_reduction_vs_naive_pct": 70.0
+      }
+    ]
+  },
+  "exp2_retrieval": {
+    "name": "Experiment 2: Frame Retrieval (12 labeled queries)",
+    "query_count": 12,
+    "modes": {
+      "keyword": {
+        "hit_at_1": 0.8333,
+        "hit_at_3": 0.9167,
+        "mrr": 0.875,
+        "by_category_hit_at_3": {
+          "exact": 1.0,
+          "paraphrased": 0.75,
+          "operational": 1.0
+        }
+      },
+      "vector": {
+        "hit_at_1": 0.8333,
+        "hit_at_3": 1.0,
+        "mrr": 0.9167,
+        "by_category_hit_at_3": {
+          "exact": 1.0,
+          "paraphrased": 1.0,
+          "operational": 1.0
+        }
+      },
+      "hybrid": {
+        "hit_at_1": 0.9167,
+        "hit_at_3": 1.0,
+        "mrr": 0.9444,
+        "by_category_hit_at_3": {
+          "exact": 1.0,
+          "paraphrased": 1.0,
+          "operational": 1.0
+        }
+      }
+    },
+    "sample_hybrid_queries": [
+      {
+        "category": "exact",
+        "query": "Blue Ford F150",
+        "top3_hybrid": [
+          "F07",
+          "F17",
+          "F08"
+        ],
+        "hit_at_3": true
+      },
+      {
+        "category": "exact",
+        "query": "black backpack",
+        "top3_hybrid": [
+          "F14",
+          "F15",
+          "F10"
+        ],
+        "hit_at_3": true
+      },
+      {
+        "category": "exact",
+        "query": "warehouse",
+        "top3_hybrid": [
+          "F23",
+          "F24",
+          "F02"
+        ],
+        "hit_at_3": true
+      },
+      {
+        "category": "exact",
+        "query": "00:01",
+        "top3_hybrid": [
+          "F25",
+          "F26",
+          "F03"
+        ],
+        "hit_at_3": true
+      },
+      {
+        "category": "paraphrased",
+        "query": "pickup truck visits",
+        "top3_hybrid": [
+          "F07",
+          "F17",
+          "F16"
+        ],
+        "hit_at_3": true
+      },
+      {
+        "category": "paraphrased",
+        "query": "someone waiting too long at entrance",
+        "top3_hybrid": [
+          "F05",
+          "F19",
+          "F25"
+        ],
+        "hit_at_3": true
+      },
+      {
+        "category": "paraphrased",
+        "query": "unattended bag near cars",
+        "top3_hybrid": [
+          "F14",
+          "F15",
+          "F25"
+        ],
+        "hit_at_3": true
+      },
+      {
+        "category": "paraphrased",
+        "query": "suspicious intruder at night",
+        "top3_hybrid": [
+          "F27",
+          "F24",
+          "F22"
+        ],
+        "hit_at_3": true
+      },
+      {
+        "category": "operational",
+        "query": "low drone battery",
+        "top3_hybrid": [
+          "F30",
+          "F22",
+          "F21"
+        ],
+        "hit_at_3": true
+      },
+      {
+        "category": "operational",
+        "query": "delivery parcel drop",
+        "top3_hybrid": [
+          "F10",
+          "F11",
+          "F30"
+        ],
+        "hit_at_3": true
+      },
+      {
+        "category": "operational",
+        "query": "group near east fence",
+        "top3_hybrid": [
+          "F19",
+          "F20",
+          "F25"
+        ],
+        "hit_at_3": true
+      },
+      {
+        "category": "operational",
+        "query": "signal dropout",
+        "top3_hybrid": [
+          "F29",
+          "F30",
+          "F15"
+        ],
+        "hit_at_3": true
+      }
+    ]
+  },
+  "exp3_compression": {
+    "name": "Experiment 3: Context Compression (Raw JSON vs. Compact Digest)",
+    "raw_chars": 30366,
+    "raw_approx_tokens": 7591,
+    "digest_chars": 2830,
+    "digest_approx_tokens": 707,
+    "token_reduction_pct": 90.7,
+    "facts_preserved": 5,
+    "facts_total": 5,
+    "fact_checks": {
+      "blue_ford_f150_2_visits": true,
+      "midnight_loitering_main_gate": true,
+      "warehouse_breach": true,
+      "abandoned_backpack_garage": true,
+      "low_battery_18_and_stale_f29": true
+    }
+  }
+}

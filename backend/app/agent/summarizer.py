@@ -75,7 +75,7 @@ def build_session_digest(database: Database, session_id: str) -> dict[str, Any]:
             "time": a.timestamp.strftime("%H:%M"),
             "evidence": a.evidence_frame_ids,
         }
-        for a in alerts[:6]
+        for a in alerts[:12]
     ]
 
     return {

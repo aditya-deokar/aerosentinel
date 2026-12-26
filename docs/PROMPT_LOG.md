@@ -114,3 +114,15 @@
   - Pre-seeded both `demo-24h` (30 frames, 10 deduplicated alerts) and `aerial-sample-1` (12 real keyframes from `sample-1.mp4`) idempotently on lifespan boot in `< 2s` using deterministic fallback — guarantees free cloud restarts never land reviewers on an empty screen!
   - Added `POST /api/sessions/{id}/inject` with monotonic `seq_offset` (`INJ01A–C`, `INJ02A–C`) and live `/ws/live` event broadcasting.
 - **Verification:** Verified `/api/health`, `/api/zones`, `/api/sessions`, `/summary`, `/frames?q=truck&mode=hybrid`, `/frames/F25`, `/analytics`, `/ask`, `/ack`, `/inject` (`midnight_intruder`), `/replay` (`step`), `404`/`422` validation, and `/ws/live` WebSocket handshake.
+
+---
+
+## Entry #10 — Phase 09: Reproducible A/B Benchmarks & Charts (30% Rubric)
+- **Timestamp:** 2026-12-27 00:34 IST
+- **Thinking before prompting:**
+  - Built `backend/scripts/run_experiments.py` computing every metric strictly from real runs (zero fabricated numbers). Because no `GEMINI_API_KEY` was configured locally, Experiment 1 explicitly labels its baseline as `offline_stateless_baseline` (automatically switches to live Gemini `PURE_LLM_ALERT_PROMPT` when a key is provided).
+- **Measured Results:**
+  - **Exp 1 (Alerting):** Stateless single-frame baseline `70.0% P / 77.8% R / 73.7% F1` (6 FP, 4 FN) vs. AeroSentinel Rules+Memory **`100.0% P / 100.0% R / 100.0% F1`** (`5.46 ms/frame`). Selective LLM enrichment calls only `18` times (`70.0%` fewer calls vs naive `obs+alert` per frame).
+  - **Exp 2 (Retrieval, 12 queries):** Keyword FTS5 `Hit@1 83.3% / Hit@3 91.7% / MRR 0.875` (paraphrased `75%`) vs. Vector `Hit@1 83.3% / Hit@3 100% / MRR 0.917` vs. **Hybrid RRF `Hit@1 91.7% / Hit@3 100% / MRR 0.944`**.
+  - **Exp 3 (Context Compression):** First run caught a **real bug** — `key_alerts[:6]` truncated `abandoned_object` (alert #10 by severity), preserving only `4/5` facts at `92.7%` reduction! Widening to `key_alerts[:12]` fixed it to **`5/5` facts preserved at `90.7%` token reduction (`7,591 -> 707` tokens)**.
+- **Visual polish:** Widened `exp3_context_compression.png` figure so the title never clips at the edge.
