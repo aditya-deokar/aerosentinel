@@ -155,3 +155,14 @@
   - `frontend/vercel.json` and defensive `ws://` → `wss://` auto-upgrade inside `frontend/src/lib/ws.ts` to prevent mixed-content blocking on HTTPS Vercel deploys.
   - `docs/DEPLOYMENT.md` with exact Render/Railway + Vercel setup steps and full 12-item incognito smoke-test checklist.
 - **Verification:** Zero tracked `.env` secrets in git, `pytest` green from `backend/`, and `next build` compiled cleanly in `4.6s`.
+
+---
+
+## Entry #14 — Phase 13: Technical Report, Video Script & Final Submission Package
+- **Timestamp:** 2026-12-27 00:45 IST
+- **What was produced:**
+  - `docs/TECHNICAL_REPORT.md` — Complete 10-section report incorporating all real measured benchmarks, all 3 PNG charts, `27/27` pytest results, 7 concrete bugs caught/fixed during the build, open-source attributions, and 100+ dock scalability roadmap.
+  - `docs/VIDEO_SCRIPT.md` — Minute-by-minute `6:35` voiceover walkthrough script (~80% live demo / ~20% process & first prompt).
+  - `docs/SUBMISSION_CHECKLIST.md` — Final 3-link public incognito verification gate & rubric self-check.
+  - Updated `README.md` with complete local commands, benchmark summary, and doc index.
+- **Status:** All 14 phases (`00`–`13`) implemented, verified, committed, and pushed. Ready for final manual cloud deploy (Render + Vercel), live screenshots, PDF share, and voiceover recording!
