@@ -65,3 +65,15 @@
   - Midnight intruder (`F25–F28`): `linearity = 0.0977`, `dwell = 240.0s`
   - `F23` restricted breach: `in_restricted_zone=True, after_hours=True`
   - `F29` telemetry gap: `telemetry_stale=True` with last-known fallback (no crash)
+
+---
+
+## Entry #06 — Phase 05: Deterministic Rules Engine & Event-Time Alert Manager
+- **Timestamp:** 2026-12-27 00:20 IST
+- **Thinking before prompting:**
+  - Kept `rules.py` 100% pure (zero DB, HTTP, or LLM imports) following `ai-vision-security/event_detection/`, so known safety threats always fire deterministically without LLM hallucination.
+  - Upgraded `SentinelCV`'s cooldown `AlertManager` in two ways: (1) measured cooldown using **`frame.timestamp` (event time)** instead of wall-clock `time.time()` so fast 24h replay never collapses daytime and midnight alerts; (2) **merged duplicate frames into `evidence_frame_ids[]`** and supported severity escalation instead of discarding follow-up proof frames.
+- **Verification:**
+  - Gardener straight walk (`F04–F06`): `0` alerts
+  - Midnight intruder (`F25–F28`): 1 deduplicated `after_hours_person` (`['F25','F26','F27','F28']`, `CRITICAL`) + 1 deduplicated `loitering` (`['F27','F28']`, `CRITICAL`)
+  - Low battery (`18%`): `HIGH` in flight, `0` alerts when charging on dock
