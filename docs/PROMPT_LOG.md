@@ -52,3 +52,16 @@
   - Real `sample-1.mp4` footage descends from ~42 m above a campus baseball complex & multi-lane road down to ~1.2 m hovering over a perimeter drainage creek alongside a chain-link fence. Pairing a matching descending altitude curve (`42 m -> 1.2 m`) keeps telemetry realistic.
   - Key insight vs. naive YOLO-only: visual context catches semantic scene details (*"intact chain-link perimeter fence"*, *"paved footpath clear"*, *"stadium complex"*, *"dark sedan vs white sedan"*) that COCO class labels alone miss.
 - **Verification:** All 12 JPEGs total `545.9 KB` (`< 2 MB`), all 12 entries validate strictly against `FrameInput` + `TelemetryPacket`, and no `.mp4`/`.pt` weights were committed.
+
+---
+
+## Entry #05 — Phase 04: Telemetry Fusion & Path Linearity Kinematics
+- **Timestamp:** 2026-12-27 00:17 IST
+- **Thinking before prompting:**
+  - Adapted the nearest-timestamp telemetry join from `evISR_Intelligence/fusion_context/fusion.py` and the Haversine + linearity concepts from `semantic_fusion.py`, plus `hawkeye-lite`'s normalized `[0, 1]` ground-plane polygon check — implemented with pure Python ray-casting so the cloud container never needs OpenCV.
+  - **Key bug/design catch from reading the reference repo:** `evISR_Intelligence/fusion_context/semantic_fusion.py` returns `1.0` when `total_dist == 0` (stationary). For security loitering detection that is *backwards* — a motionless person standing still at the gate at midnight IS suspicious! Changed `total_dist == 0` to return `0.0` (with `len >= 2`).
+- **Verification:**
+  - Gardener (`F04–F06`): `linearity = 1.0`
+  - Midnight intruder (`F25–F28`): `linearity = 0.0977`, `dwell = 240.0s`
+  - `F23` restricted breach: `in_restricted_zone=True, after_hours=True`
+  - `F29` telemetry gap: `telemetry_stale=True` with last-known fallback (no crash)
