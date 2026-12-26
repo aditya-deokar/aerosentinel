@@ -1,0 +1,381 @@
+{
+  "session": {
+    "id": "demo-24h",
+    "name": "24h Property Patrol (Simulated)",
+    "mode": "simulated",
+    "description": "Synthetic 24-hour docked-drone patrol featuring normal activity, a returning Blue Ford F150, unattended backpack, crowd gathering, restricted warehouse breach, midnight loitering, telemetry dropout, and low-battery RTH."
+  },
+  "frames": [
+    {
+      "frame_id": "F01",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T06:00:00",
+      "source": "sim_text",
+      "zone_hint": "dock_pad",
+      "description": "Drone powered on at dock pad, clear sunrise sky, no people or vehicles nearby.",
+      "telemetry": { "timestamp": "2026-12-26T06:00:00", "drone_id": "drone-1", "lat": 18.52040, "lon": 73.85670, "altitude_m": 0.5, "speed_ms": 0.0, "heading_deg": 45.0, "battery_pct": 98.0, "flight_status": "taking_off", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": [], "expected_min_severity": null, "expected_objects": [], "note": "Normal launch" }
+    },
+    {
+      "frame_id": "F02",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T06:20:00",
+      "source": "sim_text",
+      "zone_hint": "perimeter_fence",
+      "description": "Empty east perimeter fence during morning patrol sweep, calm conditions.",
+      "telemetry": { "timestamp": "2026-12-26T06:20:00", "drone_id": "drone-1", "lat": 18.52078, "lon": 73.85762, "altitude_m": 32.0, "speed_ms": 8.4, "heading_deg": 180.0, "battery_pct": 95.0, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": [], "expected_min_severity": null, "expected_objects": [], "note": "Normal clear perimeter" }
+    },
+    {
+      "frame_id": "F03",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T07:00:00",
+      "source": "sim_text",
+      "zone_hint": "main_gate",
+      "description": "Main gate closed and unobstructed in early morning daylight.",
+      "telemetry": { "timestamp": "2026-12-26T07:00:00", "drone_id": "drone-1", "lat": 18.52066, "lon": 73.85708, "altitude_m": 28.5, "speed_ms": 6.2, "heading_deg": 270.0, "battery_pct": 92.0, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": [], "expected_min_severity": null, "expected_objects": [], "note": "Normal clear gate" }
+    },
+    {
+      "frame_id": "F04",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T08:15:00",
+      "source": "sim_text",
+      "zone_hint": "main_gate",
+      "description": "Gardener walking steadily in a straight line past the main gate carrying lawn shears.",
+      "detected_objects_hint": [
+        { "object_type": "person", "count": 1, "confidence": 0.94, "track_key": "gardener_am", "foot_point_norm": [0.30, 0.80], "whitelisted": true }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T08:15:00", "drone_id": "drone-1", "lat": 18.52065, "lon": 73.85710, "altitude_m": 26.0, "speed_ms": 3.5, "heading_deg": 350.0, "battery_pct": 88.0, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": [], "expected_min_severity": null, "expected_objects": ["person"], "note": "False-positive test: straight-path daytime transit" }
+    },
+    {
+      "frame_id": "F05",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T08:15:15",
+      "source": "sim_text",
+      "zone_hint": "main_gate",
+      "description": "Gardener continuing north along the walkway toward the garage at steady pace.",
+      "detected_objects_hint": [
+        { "object_type": "person", "count": 1, "confidence": 0.95, "track_key": "gardener_am", "foot_point_norm": [0.30, 0.72], "whitelisted": true }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T08:15:15", "drone_id": "drone-1", "lat": 18.52072, "lon": 73.85702, "altitude_m": 26.0, "speed_ms": 4.0, "heading_deg": 340.0, "battery_pct": 87.8, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": [], "expected_min_severity": null, "expected_objects": ["person"], "note": "Straight path linearity ~1.0" }
+    },
+    {
+      "frame_id": "F06",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T08:15:30",
+      "source": "sim_text",
+      "zone_hint": "garage",
+      "description": "Gardener walking past the garage driveway toward the garden beds.",
+      "detected_objects_hint": [
+        { "object_type": "person", "count": 1, "confidence": 0.93, "track_key": "gardener_am", "foot_point_norm": [0.30, 0.56], "whitelisted": true }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T08:15:30", "drone_id": "drone-1", "lat": 18.52092, "lon": 73.85684, "altitude_m": 26.0, "speed_ms": 4.2, "heading_deg": 320.0, "battery_pct": 87.5, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": [], "expected_min_severity": null, "expected_objects": ["person"], "note": "No false positive" }
+    },
+    {
+      "frame_id": "F07",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T09:00:00",
+      "source": "sim_text",
+      "zone_hint": "main_gate",
+      "description": "Blue Ford F150 pickup truck entering the property through the main gate.",
+      "detected_objects_hint": [
+        { "object_type": "truck", "color": "blue", "make_model": "Ford F150", "count": 1, "confidence": 0.97, "foot_point_norm": [0.44, 0.84], "whitelisted": false }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T09:00:00", "drone_id": "drone-1", "lat": 18.52065, "lon": 73.85710, "altitude_m": 24.0, "speed_ms": 5.1, "heading_deg": 10.0, "battery_pct": 82.0, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": [], "expected_min_severity": null, "expected_objects": ["truck"], "expected_entity": "blue_ford_f150", "note": "Blue Ford F150 Visit #1 entry" }
+    },
+    {
+      "frame_id": "F08",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T09:03:00",
+      "source": "sim_text",
+      "zone_hint": "garage",
+      "description": "Blue Ford F150 driving up the driveway toward the garage bay.",
+      "detected_objects_hint": [
+        { "object_type": "truck", "color": "blue", "make_model": "Ford F150", "count": 1, "confidence": 0.96, "foot_point_norm": [0.30, 0.50], "whitelisted": false }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T09:03:00", "drone_id": "drone-1", "lat": 18.52090, "lon": 73.85686, "altitude_m": 24.0, "speed_ms": 4.8, "heading_deg": 315.0, "battery_pct": 81.2, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": [], "expected_min_severity": null, "expected_objects": ["truck"], "expected_entity": "blue_ford_f150", "note": "Same visit #1" }
+    },
+    {
+      "frame_id": "F09",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T09:06:00",
+      "source": "sim_text",
+      "zone_hint": "garage",
+      "description": "Blue Ford F150 parked outside the garage; two people walking near the garage entrance.",
+      "detected_objects_hint": [
+        { "object_type": "truck", "color": "blue", "make_model": "Ford F150", "count": 1, "confidence": 0.97, "foot_point_norm": [0.24, 0.44], "whitelisted": false },
+        { "object_type": "person", "count": 2, "confidence": 0.92, "track_key": "garage_pair_am", "foot_point_norm": [0.34, 0.48], "whitelisted": true }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T09:06:00", "drone_id": "drone-1", "lat": 18.52095, "lon": 73.85680, "altitude_m": 22.0, "speed_ms": 1.2, "heading_deg": 280.0, "battery_pct": 80.5, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": [], "expected_min_severity": null, "expected_objects": ["truck", "person"], "expected_entity": "blue_ford_f150", "note": "Still visit #1" }
+    },
+    {
+      "frame_id": "F10",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T10:30:00",
+      "source": "sim_text",
+      "zone_hint": "main_gate",
+      "description": "White delivery van stopping briefly at the main gate for a parcel drop.",
+      "detected_objects_hint": [
+        { "object_type": "van", "color": "white", "count": 1, "confidence": 0.95, "foot_point_norm": [0.46, 0.80], "whitelisted": true },
+        { "object_type": "person", "count": 1, "confidence": 0.91, "track_key": "courier_1030", "foot_point_norm": [0.42, 0.82], "whitelisted": true }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T10:30:00", "drone_id": "drone-1", "lat": 18.52064, "lon": 73.85712, "altitude_m": 27.0, "speed_ms": 3.0, "heading_deg": 175.0, "battery_pct": 76.0, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": [], "expected_min_severity": null, "expected_objects": ["van", "person"], "note": "Normal daytime delivery" }
+    },
+    {
+      "frame_id": "F11",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T10:31:00",
+      "source": "sim_text",
+      "zone_hint": "main_gate",
+      "description": "White delivery van departing the main gate after completing the daytime delivery.",
+      "detected_objects_hint": [
+        { "object_type": "van", "color": "white", "count": 1, "confidence": 0.94, "foot_point_norm": [0.48, 0.92], "whitelisted": true }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T10:31:00", "drone_id": "drone-1", "lat": 18.52062, "lon": 73.85715, "altitude_m": 27.5, "speed_ms": 5.5, "heading_deg": 190.0, "battery_pct": 75.5, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": [], "expected_min_severity": null, "expected_objects": ["van"], "note": "Normal exit" }
+    },
+    {
+      "frame_id": "F12",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T12:00:00",
+      "source": "sim_text",
+      "zone_hint": "main_gate",
+      "description": "Blue Ford F150 leaving the garage driveway and approaching the main gate exit.",
+      "detected_objects_hint": [
+        { "object_type": "truck", "color": "blue", "make_model": "Ford F150", "count": 1, "confidence": 0.96, "foot_point_norm": [0.45, 0.78], "whitelisted": false }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T12:00:00", "drone_id": "drone-1", "lat": 18.52066, "lon": 73.85709, "altitude_m": 25.0, "speed_ms": 4.9, "heading_deg": 185.0, "battery_pct": 70.0, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": [], "expected_min_severity": null, "expected_objects": ["truck"], "expected_entity": "blue_ford_f150", "note": "Blue Ford F150 Visit #1 exit" }
+    },
+    {
+      "frame_id": "F13",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T12:02:00",
+      "source": "sim_text",
+      "zone_hint": "main_gate",
+      "description": "Blue Ford F150 exited onto the public road outside the main gate.",
+      "detected_objects_hint": [
+        { "object_type": "truck", "color": "blue", "make_model": "Ford F150", "count": 1, "confidence": 0.93, "foot_point_norm": [0.47, 0.95], "whitelisted": false }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T12:02:00", "drone_id": "drone-1", "lat": 18.52063, "lon": 73.85711, "altitude_m": 25.0, "speed_ms": 6.0, "heading_deg": 180.0, "battery_pct": 69.5, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": [], "expected_min_severity": null, "expected_objects": ["truck"], "expected_entity": "blue_ford_f150", "note": "Still visit #1 departure" }
+    },
+    {
+      "frame_id": "F14",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T14:10:00",
+      "source": "sim_text",
+      "zone_hint": "garage",
+      "description": "Unattended black backpack left sitting beside the garage side wall with no person nearby.",
+      "detected_objects_hint": [
+        { "object_type": "backpack", "color": "black", "count": 1, "confidence": 0.91, "track_key": "bag_garage_1410", "foot_point_norm": [0.18, 0.42], "whitelisted": false }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T14:10:00", "drone_id": "drone-1", "lat": 18.52095, "lon": 73.85680, "altitude_m": 19.5, "speed_ms": 2.1, "heading_deg": 240.0, "battery_pct": 64.0, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": [], "expected_min_severity": null, "expected_objects": ["backpack"], "note": "First sighting of unattended backpack; timer starts" }
+    },
+    {
+      "frame_id": "F15",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T14:14:00",
+      "source": "sim_text",
+      "zone_hint": "garage",
+      "description": "Same unattended black backpack still sitting alone near the garage for over 4 minutes.",
+      "detected_objects_hint": [
+        { "object_type": "backpack", "color": "black", "count": 1, "confidence": 0.92, "track_key": "bag_garage_1410", "foot_point_norm": [0.18, 0.42], "whitelisted": false }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T14:14:00", "drone_id": "drone-1", "lat": 18.52094, "lon": 73.85681, "altitude_m": 19.0, "speed_ms": 0.8, "heading_deg": 245.0, "battery_pct": 62.5, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": ["abandoned_object"], "expected_min_severity": "MEDIUM", "expected_objects": ["backpack"], "note": "Unattended > 120s triggers MEDIUM alert" }
+    },
+    {
+      "frame_id": "F16",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T16:40:00",
+      "source": "sim_text",
+      "zone_hint": "main_gate",
+      "description": "Blue Ford F150 pickup truck returned and entering the main gate for a second time today.",
+      "detected_objects_hint": [
+        { "object_type": "truck", "color": "blue", "make_model": "Ford F150", "count": 1, "confidence": 0.97, "foot_point_norm": [0.43, 0.85], "whitelisted": false }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T16:40:00", "drone_id": "drone-1", "lat": 18.52065, "lon": 73.85710, "altitude_m": 25.5, "speed_ms": 5.3, "heading_deg": 15.0, "battery_pct": 58.0, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": ["repeat_unknown_vehicle"], "expected_min_severity": "MEDIUM", "expected_objects": ["truck"], "expected_entity": "blue_ford_f150", "note": "Visit #2 (> 4h after 12:02 exit)" }
+    },
+    {
+      "frame_id": "F17",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T16:42:00",
+      "source": "sim_text",
+      "zone_hint": "garage",
+      "description": "Blue Ford F150 moving along the garage driveway on its second visit.",
+      "detected_objects_hint": [
+        { "object_type": "truck", "color": "blue", "make_model": "Ford F150", "count": 1, "confidence": 0.96, "foot_point_norm": [0.28, 0.49], "whitelisted": false }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T16:42:00", "drone_id": "drone-1", "lat": 18.52091, "lon": 73.85685, "altitude_m": 24.5, "speed_ms": 4.2, "heading_deg": 325.0, "battery_pct": 57.2, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": ["repeat_unknown_vehicle"], "expected_min_severity": "MEDIUM", "expected_objects": ["truck"], "expected_entity": "blue_ford_f150", "note": "Deduplicated into Visit #2 alert" }
+    },
+    {
+      "frame_id": "F18",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T16:45:00",
+      "source": "sim_text",
+      "zone_hint": "garage",
+      "description": "Blue Ford F150 parked briefly at the garage bay before departing.",
+      "detected_objects_hint": [
+        { "object_type": "truck", "color": "blue", "make_model": "Ford F150", "count": 1, "confidence": 0.95, "foot_point_norm": [0.23, 0.45], "whitelisted": false }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T16:45:00", "drone_id": "drone-1", "lat": 18.52095, "lon": 73.85681, "altitude_m": 23.0, "speed_ms": 0.5, "heading_deg": 295.0, "battery_pct": 56.5, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": ["repeat_unknown_vehicle"], "expected_min_severity": "MEDIUM", "expected_objects": ["truck"], "expected_entity": "blue_ford_f150", "note": "Visit #2 still active" }
+    },
+    {
+      "frame_id": "F19",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T18:30:00",
+      "source": "sim_text",
+      "zone_hint": "perimeter_fence",
+      "description": "Group of 5 people gathered tightly along the east perimeter fence at dusk.",
+      "detected_objects_hint": [
+        { "object_type": "person", "count": 5, "confidence": 0.93, "track_key": "crowd_east_1830", "foot_point_norm": [0.82, 0.48], "whitelisted": false }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T18:30:00", "drone_id": "drone-1", "lat": 18.52080, "lon": 73.85765, "altitude_m": 30.0, "speed_ms": 4.0, "heading_deg": 90.0, "battery_pct": 51.0, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": ["crowd_threshold"], "expected_min_severity": "MEDIUM", "expected_objects": ["person"], "note": "5 people >= crowd_threshold (4)" }
+    },
+    {
+      "frame_id": "F20",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T18:32:00",
+      "source": "sim_text",
+      "zone_hint": "perimeter_fence",
+      "description": "Crowd of 5 people dispersing slowly along the east perimeter road.",
+      "detected_objects_hint": [
+        { "object_type": "person", "count": 5, "confidence": 0.90, "track_key": "crowd_east_1830", "foot_point_norm": [0.86, 0.54], "whitelisted": false }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T18:32:00", "drone_id": "drone-1", "lat": 18.52079, "lon": 73.85764, "altitude_m": 30.5, "speed_ms": 2.4, "heading_deg": 100.0, "battery_pct": 50.2, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": ["crowd_threshold"], "expected_min_severity": "MEDIUM", "expected_objects": ["person"], "note": "Deduplicated into F19 crowd alert" }
+    },
+    {
+      "frame_id": "F21",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T21:10:00",
+      "source": "sim_text",
+      "zone_hint": "dock_pad",
+      "description": "Drone landed on dock pad for scheduled evening recharge; courtyard empty and quiet.",
+      "telemetry": { "timestamp": "2026-12-26T21:10:00", "drone_id": "drone-1", "lat": 18.52040, "lon": 73.85670, "altitude_m": 0.0, "speed_ms": 0.0, "heading_deg": 0.0, "battery_pct": 44.0, "flight_status": "standby", "dock_status": "charging" },
+      "ground_truth": { "expected_alert_rules": [], "expected_min_severity": null, "expected_objects": [], "note": "Quiet evening charging" }
+    },
+    {
+      "frame_id": "F22",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T21:45:00",
+      "source": "sim_text",
+      "zone_hint": "dock_pad",
+      "description": "Quiet night before curfew; dock pad secure, perimeter lighting active, battery topped up.",
+      "telemetry": { "timestamp": "2026-12-26T21:45:00", "drone_id": "drone-1", "lat": 18.52040, "lon": 73.85670, "altitude_m": 0.0, "speed_ms": 0.0, "heading_deg": 0.0, "battery_pct": 68.0, "flight_status": "standby", "dock_status": "charging" },
+      "ground_truth": { "expected_alert_rules": [], "expected_min_severity": null, "expected_objects": [], "note": "Normal standby" }
+    },
+    {
+      "frame_id": "F23",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T23:18:00",
+      "source": "sim_text",
+      "zone_hint": "warehouse_restricted",
+      "description": "Unknown person detected inside the restricted warehouse perimeter near locked loading door.",
+      "detected_objects_hint": [
+        { "object_type": "person", "count": 1, "confidence": 0.95, "track_key": "intruder_wh_2318", "foot_point_norm": [0.60, 0.24], "whitelisted": false }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T23:18:00", "drone_id": "drone-1", "lat": 18.52125, "lon": 73.85720, "altitude_m": 22.0, "speed_ms": 4.5, "heading_deg": 18.0, "battery_pct": 54.0, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": ["restricted_zone_breach", "after_hours_person"], "expected_min_severity": "CRITICAL", "expected_objects": ["person"], "note": "Restricted polygon breach after hours" }
+    },
+    {
+      "frame_id": "F24",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-26T23:20:00",
+      "source": "sim_text",
+      "zone_hint": "warehouse_restricted",
+      "description": "Same person inspecting side latch of the restricted warehouse building at night.",
+      "detected_objects_hint": [
+        { "object_type": "person", "count": 1, "confidence": 0.94, "track_key": "intruder_wh_2318", "foot_point_norm": [0.62, 0.26], "whitelisted": false }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T23:20:00", "drone_id": "drone-1", "lat": 18.52124, "lon": 73.85721, "altitude_m": 20.5, "speed_ms": 1.6, "heading_deg": 25.0, "battery_pct": 52.0, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": ["restricted_zone_breach", "after_hours_person"], "expected_min_severity": "CRITICAL", "expected_objects": ["person"], "note": "Deduplicated into F23 warehouse alert" }
+    },
+    {
+      "frame_id": "F25",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-27T00:01:00",
+      "source": "sim_text",
+      "zone_hint": "main_gate",
+      "description": "Person standing near the main gate at midnight looking around the keypad.",
+      "detected_objects_hint": [
+        { "object_type": "person", "count": 1, "confidence": 0.96, "track_key": "loiter_gate_0001", "foot_point_norm": [0.40, 0.80], "whitelisted": false }
+      ],
+      "telemetry": { "timestamp": "2026-12-27T00:01:00", "drone_id": "drone-1", "lat": 18.52065, "lon": 73.85710, "altitude_m": 21.0, "speed_ms": 1.8, "heading_deg": 190.0, "battery_pct": 42.0, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": ["after_hours_person"], "expected_min_severity": "CRITICAL", "expected_objects": ["person"], "expected_entity": "person_loiter_gate_0001", "note": "Midnight loiter sequence start (day + 1)" }
+    },
+    {
+      "frame_id": "F26",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-27T00:02:30",
+      "source": "sim_text",
+      "zone_hint": "main_gate",
+      "description": "Same person pacing east along the main gate fence line after midnight.",
+      "detected_objects_hint": [
+        { "object_type": "person", "count": 1, "confidence": 0.95, "track_key": "loiter_gate_0001", "foot_point_norm": [0.50, 0.80], "whitelisted": false }
+      ],
+      "telemetry": { "timestamp": "2026-12-27T00:02:30", "drone_id": "drone-1", "lat": 18.52065, "lon": 73.85711, "altitude_m": 20.5, "speed_ms": 1.1, "heading_deg": 185.0, "battery_pct": 39.0, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": ["after_hours_person"], "expected_min_severity": "CRITICAL", "expected_objects": ["person"], "expected_entity": "person_loiter_gate_0001", "note": "Dwell 90s" }
+    },
+    {
+      "frame_id": "F27",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-27T00:04:00",
+      "source": "sim_text",
+      "zone_hint": "main_gate",
+      "description": "Same person pacing back west in front of the main gate keypad, lingering suspiciously.",
+      "detected_objects_hint": [
+        { "object_type": "person", "count": 1, "confidence": 0.96, "track_key": "loiter_gate_0001", "foot_point_norm": [0.41, 0.81], "whitelisted": false }
+      ],
+      "telemetry": { "timestamp": "2026-12-27T00:04:00", "drone_id": "drone-1", "lat": 18.52064, "lon": 73.85709, "altitude_m": 20.0, "speed_ms": 0.9, "heading_deg": 175.0, "battery_pct": 34.0, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": ["loitering", "after_hours_person"], "expected_min_severity": "CRITICAL", "expected_objects": ["person"], "expected_entity": "person_loiter_gate_0001", "note": "Dwell 180s + low linearity -> loitering!" }
+    },
+    {
+      "frame_id": "F28",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-27T00:05:00",
+      "source": "sim_text",
+      "zone_hint": "main_gate",
+      "description": "Person still loitering near main gate after 4 minutes of pacing back and forth.",
+      "detected_objects_hint": [
+        { "object_type": "person", "count": 1, "confidence": 0.95, "track_key": "loiter_gate_0001", "foot_point_norm": [0.42, 0.80], "whitelisted": false }
+      ],
+      "telemetry": { "timestamp": "2026-12-27T00:05:00", "drone_id": "drone-1", "lat": 18.52065, "lon": 73.85710, "altitude_m": 19.5, "speed_ms": 1.0, "heading_deg": 180.0, "battery_pct": 29.0, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": ["loitering", "after_hours_person"], "expected_min_severity": "CRITICAL", "expected_objects": ["person"], "expected_entity": "person_loiter_gate_0001", "note": "Deduplicated into single midnight alert linking F25-F28" }
+    },
+    {
+      "frame_id": "F29",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-27T00:06:00",
+      "source": "sim_text",
+      "zone_hint": "main_gate",
+      "description": "Brief RF signal dropout over main gate; telemetry packet delayed past freshness window.",
+      "telemetry": null,
+      "ground_truth": { "expected_alert_rules": ["telemetry_anomaly"], "expected_min_severity": "LOW", "expected_objects": [], "note": "Intentional telemetry gap (60s since F28)" }
+    },
+    {
+      "frame_id": "F30",
+      "session_id": "demo-24h",
+      "timestamp": "2026-12-27T00:08:00",
+      "source": "sim_text",
+      "zone_hint": "dock_pad",
+      "description": "Drone battery dropped to 18% while in flight; initiating automatic return-to-home to dock pad.",
+      "telemetry": { "timestamp": "2026-12-27T00:08:00", "drone_id": "drone-1", "lat": 18.52044, "lon": 73.85674, "altitude_m": 14.0, "speed_ms": 7.5, "heading_deg": 225.0, "battery_pct": 18.0, "flight_status": "in_flight", "dock_status": "launched" },
+      "ground_truth": { "expected_alert_rules": ["telemetry_anomaly"], "expected_min_severity": "HIGH", "expected_objects": [], "note": "Low battery anomaly (<20% while in flight)" }
+    }
+  ]
+}

@@ -28,3 +28,15 @@
 - **Prompt given:**
   > *"Implement Phase 01 inside aerosentinel/backend/app/: schemas.py, embeddings.py (Gemini + deterministic synonym-hash fallback), and db.py (SQLite WAL + FTS5 + Hybrid RRF k=60 search)."*
 - **Verification:** Passed inline test covering all 3 search modes (`truck` / `pickup truck`), FTS5 punctuation safety (`what's near the gate?!`), time/zone/`alerts_only` filters, and cross-session `reset_session()` isolation.
+
+---
+
+## Entry #03 — Phase 02: Property Zones, 24h Demo Dataset & Patrol Simulator
+- **Timestamp:** 2026-12-27 00:12 IST
+- **Thinking before prompting:**
+  - Designed the 30-frame `demo_session.json` story to deliberately exercise **every** evaluation criterion: zero false alarms (gardener straight path + daytime delivery), cross-frame entity memory (Blue Ford F150 Visit #1 at 09:00–12:02 and Visit #2 at 16:40–16:45), unattended backpack, crowd of 5, restricted warehouse breach, midnight pacing/loitering across 4 frames (`F25–F28` placed on **Day + 1** `2026-12-27T00:01–00:05`), intentional `F29` telemetry dropout, and `F30` low battery `18%`.
+  - Kept `ground_truth` separated in `load_demo_session()` so runtime pipeline code never leaks benchmark labels.
+  - Adapted waypoint loop interpolation from `UAV-Dashboard/backend/simulator.js` using seeded `random.Random(42)` for reproducible runs (matching `flytbase-ahc-swe-qa-hackathon`'s determinism rule).
+- **Prompt given:**
+  > *"Implement Phase 02: property_zones.json (5 normalized 0-1 zones + SVG map_rects + geo centers), demo_session.json (30 chronological frames F01-F30 with separate ground_truth, F29 gap, F30 18% battery), and simulator.py (seeded patrol generator + 4 live injectable scenarios)."*
+- **Verification:** Validated all 5 zones (`0 <= x,y <= 1`), all 30 frames strictly chronological (`29` telemetry packets with intentional `F29` gap), deterministic waypoint generation, and all 4 injection builders.

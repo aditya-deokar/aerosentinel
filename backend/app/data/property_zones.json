@@ -1,0 +1,57 @@
+[
+  {
+    "id": "dock_pad",
+    "name": "Drone Dock",
+    "type": "dock",
+    "restricted": false,
+    "map_rect": { "x": 45, "y": 305, "w": 125, "h": 95 },
+    "center_lat": 18.52040,
+    "center_lon": 73.85670,
+    "radius_m": 25,
+    "polygon_norm": [[0.0, 0.70], [0.25, 0.70], [0.25, 1.0], [0.0, 1.0]]
+  },
+  {
+    "id": "main_gate",
+    "name": "Main Gate",
+    "type": "entry",
+    "restricted": false,
+    "map_rect": { "x": 215, "y": 315, "w": 185, "h": 90 },
+    "center_lat": 18.52065,
+    "center_lon": 73.85710,
+    "radius_m": 30,
+    "polygon_norm": [[0.25, 0.65], [0.65, 0.65], [0.65, 1.0], [0.25, 1.0]]
+  },
+  {
+    "id": "garage",
+    "name": "Garage & Driveway",
+    "type": "normal",
+    "restricted": false,
+    "map_rect": { "x": 95, "y": 135, "w": 175, "h": 115 },
+    "center_lat": 18.52095,
+    "center_lon": 73.85680,
+    "radius_m": 30,
+    "polygon_norm": [[0.05, 0.25], [0.45, 0.25], [0.45, 0.62], [0.05, 0.62]]
+  },
+  {
+    "id": "perimeter_fence",
+    "name": "East Perimeter",
+    "type": "normal",
+    "restricted": false,
+    "map_rect": { "x": 460, "y": 85, "w": 135, "h": 275 },
+    "center_lat": 18.52080,
+    "center_lon": 73.85765,
+    "radius_m": 40,
+    "polygon_norm": [[0.68, 0.15], [1.0, 0.15], [1.0, 0.85], [0.68, 0.85]]
+  },
+  {
+    "id": "warehouse_restricted",
+    "name": "Warehouse (Restricted)",
+    "type": "restricted",
+    "restricted": true,
+    "map_rect": { "x": 295, "y": 55, "w": 140, "h": 125 },
+    "center_lat": 18.52125,
+    "center_lon": 73.85720,
+    "radius_m": 28,
+    "polygon_norm": [[0.46, 0.05], [0.76, 0.05], [0.76, 0.42], [0.46, 0.42]]
+  }
+]
