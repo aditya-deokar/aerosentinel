@@ -1,0 +1,167 @@
+{
+  "session": {
+    "id": "aerial-sample-1",
+    "name": "Aerial Patrol Video (sample-1.mp4)",
+    "mode": "aerial_video",
+    "source_attribution": "Keyframes extracted from FlytBase flytbase-ahc-swe-qa-hackathon (video/samples/sample-1.mp4, 1280x720 25fps 30s). Visually annotated from actual pixels; descending patrol telemetry paired to match observed altitude profile.",
+    "interval_sec": 2.5
+  },
+  "frames": [
+    {
+      "frame_id": "AV01",
+      "session_id": "aerial-sample-1",
+      "timestamp": "2026-12-26T11:00:00",
+      "video_timestamp_sec": 0.0,
+      "source": "video_frame",
+      "zone_hint": "main_gate",
+      "image_url": "/aerial_frames/av_001.jpg",
+      "description": "High-altitude daytime aerial view of campus buildings, baseball field, multi-lane road with a dark car in the right lane, and distant parking lots under clear skies.",
+      "detected_objects_hint": [
+        { "object_type": "car", "color": "dark", "count": 1, "confidence": 0.88, "track_key": "av_car_1", "foot_point_norm": [0.71, 0.92], "whitelisted": true }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T11:00:00", "drone_id": "drone-1", "lat": 18.52062, "lon": 73.85712, "altitude_m": 42.0, "speed_ms": 6.4, "heading_deg": 245.0, "battery_pct": 91.0, "flight_status": "in_flight", "dock_status": "launched" }
+    },
+    {
+      "frame_id": "AV02",
+      "session_id": "aerial-sample-1",
+      "timestamp": "2026-12-26T11:00:02.500000",
+      "video_timestamp_sec": 2.5,
+      "source": "video_frame",
+      "zone_hint": "main_gate",
+      "image_url": "/aerial_frames/av_002.jpg",
+      "description": "Drone holds high altitude overlooking the baseball complex, perimeter brick-and-iron fence, and clear multi-lane road with parked vehicles visible near the lower-left building lot.",
+      "detected_objects_hint": [
+        { "object_type": "car", "color": "mixed", "count": 3, "confidence": 0.78, "track_key": "av_lot_west", "foot_point_norm": [0.16, 0.76], "whitelisted": true }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T11:00:02.500000", "drone_id": "drone-1", "lat": 18.52065, "lon": 73.85715, "altitude_m": 39.5, "speed_ms": 6.1, "heading_deg": 242.0, "battery_pct": 90.6, "flight_status": "in_flight", "dock_status": "launched" }
+    },
+    {
+      "frame_id": "AV03",
+      "session_id": "aerial-sample-1",
+      "timestamp": "2026-12-26T11:00:05",
+      "video_timestamp_sec": 5.0,
+      "source": "video_frame",
+      "zone_hint": "main_gate",
+      "image_url": "/aerial_frames/av_003.jpg",
+      "description": "Aerial frame descending slightly above the road intersection; a dark sedan approaches northbound near the right curve while a cluster of parked cars lines the lower-left lot.",
+      "detected_objects_hint": [
+        { "object_type": "car", "color": "dark", "count": 1, "confidence": 0.89, "track_key": "av_car_2", "foot_point_norm": [0.77, 0.73], "whitelisted": true }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T11:00:05", "drone_id": "drone-1", "lat": 18.52068, "lon": 73.85722, "altitude_m": 36.0, "speed_ms": 6.8, "heading_deg": 240.0, "battery_pct": 90.2, "flight_status": "in_flight", "dock_status": "launched" }
+    },
+    {
+      "frame_id": "AV04",
+      "session_id": "aerial-sample-1",
+      "timestamp": "2026-12-26T11:00:07.500000",
+      "video_timestamp_sec": 7.5,
+      "source": "video_frame",
+      "zone_hint": "main_gate",
+      "image_url": "/aerial_frames/av_004.jpg",
+      "description": "Continuing descent over the campus road entrance; the dark sedan advances south along the right lane past the intersection and perimeter wall.",
+      "detected_objects_hint": [
+        { "object_type": "car", "color": "dark", "count": 1, "confidence": 0.91, "track_key": "av_car_2", "foot_point_norm": [0.78, 0.78], "whitelisted": true }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T11:00:07.500000", "drone_id": "drone-1", "lat": 18.52072, "lon": 73.85732, "altitude_m": 31.5, "speed_ms": 7.0, "heading_deg": 238.0, "battery_pct": 89.8, "flight_status": "in_flight", "dock_status": "launched" }
+    },
+    {
+      "frame_id": "AV05",
+      "session_id": "aerial-sample-1",
+      "timestamp": "2026-12-26T11:00:10",
+      "video_timestamp_sec": 10.0,
+      "source": "video_frame",
+      "zone_hint": "perimeter_fence",
+      "image_url": "/aerial_frames/av_005.jpg",
+      "description": "Mid-altitude aerial pass paralleling the brick-pillared perimeter fence and creek; the dark sedan travels along the outer lane with the baseball field visible behind the fence.",
+      "detected_objects_hint": [
+        { "object_type": "car", "color": "dark", "count": 1, "confidence": 0.90, "track_key": "av_car_2", "foot_point_norm": [0.86, 0.80], "whitelisted": true }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T11:00:10", "drone_id": "drone-1", "lat": 18.52076, "lon": 73.85745, "altitude_m": 25.0, "speed_ms": 6.6, "heading_deg": 235.0, "battery_pct": 89.4, "flight_status": "in_flight", "dock_status": "launched" }
+    },
+    {
+      "frame_id": "AV06",
+      "session_id": "aerial-sample-1",
+      "timestamp": "2026-12-26T11:00:12.500000",
+      "video_timestamp_sec": 12.5,
+      "source": "video_frame",
+      "zone_hint": "perimeter_fence",
+      "image_url": "/aerial_frames/av_006.jpg",
+      "description": "Lower approach toward the drainage creek and paved walkway; a white sedan approaches down the right road lane alongside the perimeter fence.",
+      "detected_objects_hint": [
+        { "object_type": "car", "color": "white", "count": 1, "confidence": 0.89, "track_key": "av_car_3", "foot_point_norm": [0.93, 0.56], "whitelisted": true }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T11:00:12.500000", "drone_id": "drone-1", "lat": 18.52079, "lon": 73.85756, "altitude_m": 18.5, "speed_ms": 5.8, "heading_deg": 230.0, "battery_pct": 89.0, "flight_status": "in_flight", "dock_status": "launched" }
+    },
+    {
+      "frame_id": "AV07",
+      "session_id": "aerial-sample-1",
+      "timestamp": "2026-12-26T11:00:15",
+      "video_timestamp_sec": 15.0,
+      "source": "video_frame",
+      "zone_hint": "perimeter_fence",
+      "image_url": "/aerial_frames/av_007.jpg",
+      "description": "Low-altitude sweep entering the grassy drainage corridor beside the paved footpath and athletic complex; walkway is clear with no pedestrians detected.",
+      "detected_objects_hint": [],
+      "telemetry": { "timestamp": "2026-12-26T11:00:15", "drone_id": "drone-1", "lat": 18.52081, "lon": 73.85763, "altitude_m": 11.0, "speed_ms": 4.9, "heading_deg": 225.0, "battery_pct": 88.6, "flight_status": "in_flight", "dock_status": "launched" }
+    },
+    {
+      "frame_id": "AV08",
+      "session_id": "aerial-sample-1",
+      "timestamp": "2026-12-26T11:00:17.500000",
+      "video_timestamp_sec": 17.5,
+      "source": "video_frame",
+      "zone_hint": "perimeter_fence",
+      "image_url": "/aerial_frames/av_008.jpg",
+      "description": "Low fence-line inspection above the narrow stream; chain-link perimeter fence on the left appears intact and unobstructed with stadium lights ahead.",
+      "detected_objects_hint": [],
+      "telemetry": { "timestamp": "2026-12-26T11:00:17.500000", "drone_id": "drone-1", "lat": 18.52082, "lon": 73.85765, "altitude_m": 6.5, "speed_ms": 4.1, "heading_deg": 220.0, "battery_pct": 88.2, "flight_status": "in_flight", "dock_status": "launched" }
+    },
+    {
+      "frame_id": "AV09",
+      "session_id": "aerial-sample-1",
+      "timestamp": "2026-12-26T11:00:20",
+      "video_timestamp_sec": 20.0,
+      "source": "video_frame",
+      "zone_hint": "perimeter_fence",
+      "image_url": "/aerial_frames/av_009.jpg",
+      "description": "Close-range aerial inspection hovering just above the water surface along the chain-link perimeter fence and riprap embankment; no anomalies observed.",
+      "detected_objects_hint": [],
+      "telemetry": { "timestamp": "2026-12-26T11:00:20", "drone_id": "drone-1", "lat": 18.52083, "lon": 73.85766, "altitude_m": 3.5, "speed_ms": 3.2, "heading_deg": 218.0, "battery_pct": 87.8, "flight_status": "in_flight", "dock_status": "launched" }
+    },
+    {
+      "frame_id": "AV10",
+      "session_id": "aerial-sample-1",
+      "timestamp": "2026-12-26T11:00:22.500000",
+      "video_timestamp_sec": 22.5,
+      "source": "video_frame",
+      "zone_hint": "perimeter_fence",
+      "image_url": "/aerial_frames/av_010.jpg",
+      "description": "Low creek-level forward pass with reflective calm water, intact chain-link fencing on the left bank, and American flag visible above the stadium embankment.",
+      "detected_objects_hint": [],
+      "telemetry": { "timestamp": "2026-12-26T11:00:22.500000", "drone_id": "drone-1", "lat": 18.52084, "lon": 73.85767, "altitude_m": 2.0, "speed_ms": 2.8, "heading_deg": 215.0, "battery_pct": 87.4, "flight_status": "in_flight", "dock_status": "launched" }
+    },
+    {
+      "frame_id": "AV11",
+      "session_id": "aerial-sample-1",
+      "timestamp": "2026-12-26T11:00:25",
+      "video_timestamp_sec": 25.0,
+      "source": "video_frame",
+      "zone_hint": "perimeter_fence",
+      "image_url": "/aerial_frames/av_011.jpg",
+      "description": "Very low-altitude visual sweep of the rocky drainage bank and perimeter fence line approaching the small footbridge ahead; area remains completely clear.",
+      "detected_objects_hint": [],
+      "telemetry": { "timestamp": "2026-12-26T11:00:25", "drone_id": "drone-1", "lat": 18.52085, "lon": 73.85768, "altitude_m": 1.5, "speed_ms": 2.2, "heading_deg": 214.0, "battery_pct": 87.0, "flight_status": "in_flight", "dock_status": "launched" }
+    },
+    {
+      "frame_id": "AV12",
+      "session_id": "aerial-sample-1",
+      "timestamp": "2026-12-26T11:00:27.500000",
+      "video_timestamp_sec": 27.5,
+      "source": "video_frame",
+      "zone_hint": "perimeter_fence",
+      "image_url": "/aerial_frames/av_012.jpg",
+      "description": "End of aerial inspection run hovering cleanly near water level overlooking the intact perimeter fence, stadium wall, and clear drainage channel.",
+      "detected_objects_hint": [],
+      "telemetry": { "timestamp": "2026-12-26T11:00:27.500000", "drone_id": "drone-1", "lat": 18.52086, "lon": 73.85769, "altitude_m": 1.2, "speed_ms": 1.4, "heading_deg": 212.0, "battery_pct": 86.7, "flight_status": "in_flight", "dock_status": "launched" }
+    }
+  ]
+}

@@ -40,3 +40,15 @@
 - **Prompt given:**
   > *"Implement Phase 02: property_zones.json (5 normalized 0-1 zones + SVG map_rects + geo centers), demo_session.json (30 chronological frames F01-F30 with separate ground_truth, F29 gap, F30 18% battery), and simulator.py (seeded patrol generator + 4 live injectable scenarios)."*
 - **Verification:** Validated all 5 zones (`0 <= x,y <= 1`), all 30 frames strictly chronological (`29` telemetry packets with intentional `F29` gap), deterministic waypoint generation, and all 4 injection builders.
+
+---
+
+## Entry #04 — Phase 03: Real Aerial Video Keyframes (`sample-1.mp4`, Mode B)
+- **Timestamp:** 2026-12-27 00:15 IST
+- **Thinking before prompting:**
+  - Rather than shipping heavy PyTorch/OpenCV inside the cloud container (which risks OOM on 512 MB free tiers), built an offline extraction CLI (`backend/scripts/extract_aerial_video.py`) supporting OpenCV OR `ffmpeg`, optional `--use-yolo` (ByteTrack + normalized `foot_point_norm` from `hawkeye-lite`), and optional Gemini Flash Vision captioning.
+  - Because `GEMINI_API_KEY` and `ultralytics` were not set in the local environment during extraction, I extracted 12 real keyframes from FlytBase's `sample-1.mp4` (`1280x720`, 25 fps, 30 s) using `ffmpeg`, **visually inspected all 12 frames**, and annotated `aerial_precomputed.json` directly from the actual pixels (zero fabricated scenes!).
+- **Insight for report:**
+  - Real `sample-1.mp4` footage descends from ~42 m above a campus baseball complex & multi-lane road down to ~1.2 m hovering over a perimeter drainage creek alongside a chain-link fence. Pairing a matching descending altitude curve (`42 m -> 1.2 m`) keeps telemetry realistic.
+  - Key insight vs. naive YOLO-only: visual context catches semantic scene details (*"intact chain-link perimeter fence"*, *"paved footpath clear"*, *"stadium complex"*, *"dark sedan vs white sedan"*) that COCO class labels alone miss.
+- **Verification:** All 12 JPEGs total `545.9 KB` (`< 2 MB`), all 12 entries validate strictly against `FrameInput` + `TelemetryPacket`, and no `.mp4`/`.pt` weights were committed.

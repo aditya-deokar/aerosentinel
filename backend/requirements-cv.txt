@@ -1,0 +1,4 @@
+# Optional local-only CV dependencies for offline aerial video extraction (Phase 03).
+# Do NOT install these in the cloud deployment image (backend/requirements.txt stays lean).
+opencv-python-headless>=4.10.0
+ultralytics>=8.3.0
