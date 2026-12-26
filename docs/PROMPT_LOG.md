@@ -126,3 +126,12 @@
   - **Exp 2 (Retrieval, 12 queries):** Keyword FTS5 `Hit@1 83.3% / Hit@3 91.7% / MRR 0.875` (paraphrased `75%`) vs. Vector `Hit@1 83.3% / Hit@3 100% / MRR 0.917` vs. **Hybrid RRF `Hit@1 91.7% / Hit@3 100% / MRR 0.944`**.
   - **Exp 3 (Context Compression):** First run caught a **real bug** — `key_alerts[:6]` truncated `abandoned_object` (alert #10 by severity), preserving only `4/5` facts at `92.7%` reduction! Widening to `key_alerts[:12]` fixed it to **`5/5` facts preserved at `90.7%` token reduction (`7,591 -> 707` tokens)**.
 - **Visual polish:** Widened `exp3_context_compression.png` figure so the title never clips at the edge.
+
+---
+
+## Entry #11 — Phase 10: Automated Pytest Suite & Edge-Case Verification
+- **Timestamp:** 2026-12-27 00:36 IST
+- **Thinking before prompting:**
+  - Focused on **both** happy-path and **false-positive suppression** tests (daytime gardener straight walk, whitelisted repeat vehicle, 3-person non-crowd, low battery while charging on dock).
+  - Avoided the interactive `cv2.imshow` test style from `SentinelCV/tests/test_zone_engine.py` in favor of fast zero-GPU deterministic `pytest` assertions (matching `ai-vision-security/tests/test_events.py`).
+- **Verification:** `27 passed in 2.88s` across 6 test modules (`test_fusion`, `test_rules`, `test_memory`, `test_alert_manager`, `test_search_and_qa`, `test_api_integration`) with zero network dependency.
