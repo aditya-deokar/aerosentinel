@@ -94,3 +94,13 @@
   - Normal frames `F01–F06`, `F10–F13`, `F21–F22`: `0` alerts
   - All 10 expected deduplicated alerts produced across `demo-24h` (4 `CRITICAL`, 1 `HIGH`, 5 `MEDIUM`)
   - Real aerial video session (`aerial-sample-1`): 12 frames, 4 entities, `0` false alerts
+
+---
+
+## Entry #08 — Phase 07: Session Summarizer & Grounded Tool-Calling Q&A
+- **Timestamp:** 2026-12-27 00:28 IST
+- **Thinking before prompting:**
+  - Rather than dumping all 30 raw frames into Q&A/summary prompts (doesn't scale to 10,000+ frames), built 4 read-only retrieval tools (`search_frames`, `get_entity_history`, `list_alerts`, `get_session_stats`) and a compact `build_session_digest()` reused later in Phase 09 Experiment 3.
+  - Added strict citation validation (`extract_valid_citations`) intersecting regex-parsed frame IDs against actually retrieved evidence so the UI never displays fabricated `[Frame Fxx]` badges.
+  - **Small quality catch during verification:** For `"What objects were in the video?"`, the initial fallback cited `F01–F03` (empty sky frames!). Filtered example citations to frames with `len(objects) > 0`.
+- **Verification:** Both `demo-24h` and `aerial-sample-1` produce crisp 1-sentence summaries + 3 operational bullets; all 6 golden Q&A questions passed including honest refusal on `"red helicopter"` (`cited_frame_ids=[]`).
