@@ -135,3 +135,13 @@
   - Focused on **both** happy-path and **false-positive suppression** tests (daytime gardener straight walk, whitelisted repeat vehicle, 3-person non-crowd, low battery while charging on dock).
   - Avoided the interactive `cv2.imshow` test style from `SentinelCV/tests/test_zone_engine.py` in favor of fast zero-GPU deterministic `pytest` assertions (matching `ai-vision-security/tests/test_events.py`).
 - **Verification:** `27 passed in 2.88s` across 6 test modules (`test_fusion`, `test_rules`, `test_memory`, `test_alert_manager`, `test_search_and_qa`, `test_api_integration`) with zero network dependency.
+
+---
+
+## Entry #12 — Phase 11: Dark Ops Command Center Dashboard (Next.js)
+- **Timestamp:** 2026-12-27 00:39 IST
+- **Thinking before prompting:**
+  - Chose a clean 2D SVG Property Tactical Map (`viewBox="0 0 640 440"`) instead of Cesium/WebRTC so the dashboard loads in milliseconds, keeps single-property awareness sharp, and deploys cleanly on free tiers.
+  - Built 5 cohesive tabs (`Command Center`, `Activity Log`, `Frame Explorer` with live `Hybrid RRF / Keyword / Vector` switcher, `Analytics` with Recharts + Phase 09 measured KPI card, and `Ask Sentinel` with clickable `[Frame Fxx]` citations) plus a shared `EvidenceDrawer`, live WebSocket auto-reconnect + Sonner toasts, `+ Inject Emergency` menu, and gentle *"Waking AeroSentinel backend..."* cold-start state.
+- **Security catch during build:** `npm install` flagged `next@15.2.4` with critical vulnerability `CVE-2025-66478` (which blocks Vercel deploys). Upgraded immediately to patched `next@15.5.31` and re-verified clean `npm run build`.
+- **Verification:** `next build` compiled cleanly in `12.7s` with zero TypeScript or build errors (`Route / 128 kB`, `First Load JS 240 kB`). All 12 real aerial JPEG frames preserved under `frontend/public/aerial_frames/`.
