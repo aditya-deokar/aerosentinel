@@ -1,14 +1,16 @@
 from __future__ import annotations
 
+import asyncio
 import json
+import re
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.agent.llm import LLMClient
 from app.agent.pipeline import AeroSentinelPipeline
@@ -32,7 +34,7 @@ EXPERIMENTS_PATH = DATA_DIR / "experiment_results.json"
 
 
 class AskRequest(BaseModel):
-    question: str
+    question: str = Field(max_length=2000)
 
 
 class InjectRequest(BaseModel):
@@ -41,7 +43,7 @@ class InjectRequest(BaseModel):
 
 class ReplayRequest(BaseModel):
     action: ReplayAction
-    speed: int = 2
+    speed: int = Field(default=2, ge=1, le=5)
 
 
 class AckRequest(BaseModel):
@@ -140,10 +142,12 @@ def create_app(
         lifespan=lifespan,
     )
 
+    cors_origins = active_cfg.cors_origin_list
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=active_cfg.cors_origin_list or ["*"],
-        allow_credentials=True,
+        allow_origins=cors_origins or ["*"],
+        # Cookie/session auth is unused; never reflect arbitrary origins with credentials
+        allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -228,17 +232,20 @@ def create_app(
         top_k: int = Query(default=50, ge=1, le=200),
     ) -> dict[str, Any]:
         _require_session(session_id)
-        results = active_db.search_frames(
-            session_id,
-            query=q,
-            zone=zone or None,
-            object_type=object_type or None,
-            start_time=start_time or None,
-            end_time=end_time or None,
-            alerts_only=alerts_only,
-            mode=mode,
-            top_k=top_k,
-        )
+        try:
+            results = active_db.search_frames(
+                session_id,
+                query=q,
+                zone=zone or None,
+                object_type=object_type or None,
+                start_time=start_time or None,
+                end_time=end_time or None,
+                alerts_only=alerts_only,
+                mode=mode,
+                top_k=top_k,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid query parameter: {exc}") from exc
         return {
             "session_id": session_id,
             "query": q,
@@ -324,14 +331,16 @@ def create_app(
         frames = active_db.list_frames(session_id)
         alerts = active_db.list_alerts(session_id)
 
-        events_by_hour: dict[str, int] = {}
+        events_by_hour: dict[str, tuple[str, int]] = {}
         objects_by_type: dict[str, int] = {}
         alerts_by_severity: dict[str, int] = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0}
         telemetry_trend: list[dict[str, Any]] = []
 
         for f in frames:
-            hour_key = f.timestamp.strftime("%H:00")
-            events_by_hour[hour_key] = events_by_hour.get(hour_key, 0) + 1
+            sort_key = f.timestamp.strftime("%Y-%m-%d %H:00")
+            hour_label = f.timestamp.strftime("%H:00")
+            prev_label, prev_cnt = events_by_hour.get(sort_key, (hour_label, 0))
+            events_by_hour[sort_key] = (prev_label, prev_cnt + 1)
             for o in f.objects:
                 objects_by_type[o.object_type] = objects_by_type.get(o.object_type, 0) + o.count
             if f.telemetry is not None:
@@ -348,11 +357,18 @@ def create_app(
         for a in alerts:
             alerts_by_severity[a.severity] = alerts_by_severity.get(a.severity, 0) + 1
 
+        # Preserve chronological order across midnight (06:00 -> 23:00 -> 00:00)
+        hour_entries: list[dict[str, Any]] = []
+        seen_labels: dict[str, int] = {}
+        for sort_key in sorted(events_by_hour.keys()):
+            label, cnt = events_by_hour[sort_key]
+            seen_labels[label] = seen_labels.get(label, 0) + 1
+            display = f"{sort_key[5:10]} {label}" if seen_labels[label] > 1 else label
+            hour_entries.append({"hour": display, "count": cnt})
+
         return {
             "session_id": session_id,
-            "events_by_hour": [
-                {"hour": h, "count": c} for h, c in sorted(events_by_hour.items())
-            ],
+            "events_by_hour": hour_entries,
             "objects_by_type": [
                 {"type": t, "count": c}
                 for t, c in sorted(objects_by_type.items(), key=lambda x: x[1], reverse=True)
@@ -383,10 +399,15 @@ def create_app(
     @app.post("/api/sessions/{session_id}/inject")
     async def inject_event(session_id: str, body: InjectRequest) -> dict[str, Any]:
         _require_session(session_id)
-        seq = inject_seq.get(session_id, 0) + 1
+        existing_frames = active_db.list_frames(session_id)
+        max_existing_seq = 0
+        for ef in existing_frames:
+            m_seq = re.match(r"^INJ(\d+)", ef.frame_id)
+            if m_seq:
+                max_existing_seq = max(max_existing_seq, int(m_seq.group(1)))
+        seq = max(inject_seq.get(session_id, 0), max_existing_seq) + 1
         inject_seq[session_id] = seq
 
-        existing_frames = active_db.list_frames(session_id)
         last_ts = existing_frames[-1].timestamp if existing_frames else datetime(2026, 12, 27, 0, 10, 0)
         base_ts = max(last_ts + timedelta(minutes=7), datetime(2026, 12, 27, 0, 15, 0))
 
@@ -400,10 +421,12 @@ def create_app(
         full_telemetry = active_db.get_telemetry_for_session(session_id)
 
         emitted_frames: list[dict[str, Any]] = []
-        emitted_alerts: list[dict[str, Any]] = []
+        emitted_alerts_by_id: dict[str, dict[str, Any]] = {}
 
         for f in inj_frames:
-            res = pipeline.process_frame(
+            # Offload sync pipeline (and potential live Gemini call) off the event loop
+            res = await asyncio.to_thread(
+                pipeline.process_frame,
                 f,
                 full_telemetry,
                 session_id=session_id,
@@ -425,17 +448,22 @@ def create_app(
                 )
             for alert, is_new in res.alerts:
                 a_dump = alert.model_dump(mode="json")
-                emitted_alerts.append(a_dump)
+                # Keep the latest merged snapshot per alert_id (full evidence_frame_ids[])
+                emitted_alerts_by_id[alert.alert_id] = a_dump
                 evt = "alert_created" if is_new else "alert_updated"
                 await ws_manager.broadcast_json(evt, a_dump)
 
-        summary = generate_session_summary(
-            active_db, session_id, llm_client=llm_client, persist=True
+        summary = await asyncio.to_thread(
+            generate_session_summary,
+            active_db,
+            session_id,
+            llm_client=llm_client,
+            persist=True,
         )
         return {
             "kind": body.kind,
             "frames": emitted_frames,
-            "alerts": emitted_alerts,
+            "alerts": list(emitted_alerts_by_id.values()),
             "summary": summary.model_dump(mode="json"),
         }
 

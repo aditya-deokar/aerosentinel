@@ -80,3 +80,7 @@ def test_build_fusion_context_on_restricted_breach(zones):
     assert ctx["in_restricted_zone"] is True
     assert ctx["after_hours"] is True
     assert ctx["telemetry_stale"] is False
+
+
+def test_geo_distance_antipodal_does_not_raise():
+    assert geo_distance_m(0.0, 0.0, 0.0, 180.0) > 19_000_000.0

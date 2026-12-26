@@ -193,6 +193,7 @@ class AeroSentinelPipeline:
             timestamp_str=frame.timestamp.strftime("%Y-%m-%d %H:%M"),
             telemetry_stale=stale,
             battery_pct=telemetry.battery_pct if telemetry else None,
+            low_battery_threshold_pct=self.cfg.low_battery_threshold_pct,
         )
 
         record = IndexedFrameRecord(

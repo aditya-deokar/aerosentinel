@@ -1,14 +1,18 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import math
 import re
-from typing import Iterable
+from typing import Any, Iterable
 
 import numpy as np
 
 from app.config import settings
 from app.schemas import DetectedObject
+
+logger = logging.getLogger(__name__)
+_GEMINI_CLIENTS: dict[str, Any] = {}
 
 FALLBACK_DIM = 128
 
@@ -82,13 +86,22 @@ def embed_text_fallback(text: str, dim: int = FALLBACK_DIM) -> list[float]:
     return [round(float(x), 6) for x in vec.tolist()]
 
 
+def _get_gemini_client() -> Any:
+    api_key = settings.gemini_api_key.strip()
+    client = _GEMINI_CLIENTS.get(api_key)
+    if client is None:
+        from google import genai  # local import keeps fallback lightweight
+
+        client = genai.Client(api_key=api_key)
+        _GEMINI_CLIENTS[api_key] = client
+    return client
+
+
 def _embed_with_gemini(text: str) -> list[float] | None:
     if not settings.gemini_configured or settings.llm_mode == "fallback":
         return None
     try:
-        from google import genai  # local import keeps fallback lightweight
-
-        client = genai.Client(api_key=settings.gemini_api_key)
+        client = _get_gemini_client()
         response = client.models.embed_content(
             model="text-embedding-004",
             contents=text,
@@ -102,7 +115,8 @@ def _embed_with_gemini(text: str) -> list[float] | None:
         if norm > 0.0:
             arr /= norm
         return arr.tolist()
-    except Exception:
+    except Exception as exc:
+        logger.warning("Gemini embedding failed; falling back to local hash vector: %s", exc)
         return None
 
 
@@ -140,6 +154,7 @@ def build_searchable_text(
     timestamp_str: str = "",
     telemetry_stale: bool = False,
     battery_pct: float | None = None,
+    low_battery_threshold_pct: float | None = None,
 ) -> str:
     """Build normalized text indexed in both FTS5 and dense vector embeddings."""
     obj_parts: list[str] = []
@@ -151,10 +166,15 @@ def build_searchable_text(
         else:
             obj_parts.append(label)
 
+    bat_threshold = (
+        settings.low_battery_threshold_pct
+        if low_battery_threshold_pct is None
+        else low_battery_threshold_pct
+    )
     extras: list[str] = []
     if telemetry_stale:
         extras.append("telemetry stale signal dropout gap")
-    if battery_pct is not None and battery_pct < settings.low_battery_threshold_pct:
+    if battery_pct is not None and battery_pct < bat_threshold:
         extras.append(f"low battery {battery_pct:.0f}%")
 
     parts = [

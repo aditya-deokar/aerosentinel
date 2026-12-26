@@ -116,7 +116,7 @@ export function TopBar({
         {/* 1-Sentence AI Summary Banner */}
         {summary && (
           <div className="mt-3 rounded-lg border border-slate-800/90 bg-slate-900/75 px-3.5 py-2.5">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
               <div className="flex items-start gap-2.5">
                 <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400" />
                 <div className="min-w-0">
@@ -128,7 +128,7 @@ export function TopBar({
                   </span>
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex shrink-0 items-center justify-end gap-1">
                 <button
                   onClick={onRefreshSummary}
                   disabled={refreshingSummary}

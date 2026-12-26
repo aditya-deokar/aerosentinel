@@ -2,12 +2,26 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { API_BASE } from "./api";
+
 export interface LiveEventMessage {
   event: string;
   data: Record<string, unknown>;
 }
 
-const DEFAULT_WS_URL = "ws://localhost:8000/ws/live";
+function resolveWsUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_WS_URL?.trim();
+  let rawUrl = configured || `${API_BASE.replace(/^http/i, "ws")}/ws/live`;
+  // Prevent mixed-content blocking when served over HTTPS on Vercel
+  if (
+    typeof window !== "undefined" &&
+    window.location.protocol === "https:" &&
+    rawUrl.startsWith("ws://")
+  ) {
+    rawUrl = rawUrl.replace(/^ws:\/\//, "wss://");
+  }
+  return rawUrl;
+}
 
 export function useLiveSocket(onMessage: (msg: LiveEventMessage) => void) {
   const [connected, setConnected] = useState(false);
@@ -15,11 +29,7 @@ export function useLiveSocket(onMessage: (msg: LiveEventMessage) => void) {
   cbRef.current = onMessage;
 
   useEffect(() => {
-    let rawUrl = (process.env.NEXT_PUBLIC_WS_URL || DEFAULT_WS_URL).trim();
-    // Prevent mixed-content blocking when served over HTTPS on Vercel
-    if (typeof window !== "undefined" && window.location.protocol === "https:" && rawUrl.startsWith("ws://")) {
-      rawUrl = rawUrl.replace(/^ws:\/\//, "wss://");
-    }
+    const rawUrl = resolveWsUrl();
     let ws: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let pingTimer: ReturnType<typeof setInterval> | null = null;
@@ -32,6 +42,7 @@ export function useLiveSocket(onMessage: (msg: LiveEventMessage) => void) {
         ws.onopen = () => {
           if (disposed) return;
           setConnected(true);
+          if (pingTimer) clearInterval(pingTimer);
           pingTimer = setInterval(() => {
             if (ws && ws.readyState === WebSocket.OPEN) {
               ws.send("ping");
@@ -47,7 +58,7 @@ export function useLiveSocket(onMessage: (msg: LiveEventMessage) => void) {
           }
         };
         ws.onclose = () => {
-          setConnected(false);
+          if (!disposed) setConnected(false);
           if (pingTimer) clearInterval(pingTimer);
           if (!disposed) {
             reconnectTimer = setTimeout(connect, 2500);
@@ -57,7 +68,7 @@ export function useLiveSocket(onMessage: (msg: LiveEventMessage) => void) {
           ws?.close();
         };
       } catch {
-        setConnected(false);
+        if (!disposed) setConnected(false);
         if (!disposed) {
           reconnectTimer = setTimeout(connect, 3000);
         }

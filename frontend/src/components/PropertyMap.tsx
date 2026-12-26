@@ -70,8 +70,8 @@ export function PropertyMap({
   const heading = activeFrame?.telemetry?.heading_deg ?? 0;
 
   return (
-    <div className="relative overflow-hidden rounded-xl border border-slate-800/80 bg-[#0b1222]">
-      <div className="flex items-center justify-between border-b border-slate-800/70 px-4 py-2.5">
+    <div className="relative flex h-full flex-col overflow-hidden rounded-xl border border-slate-800/80 bg-[#0b1222]">
+      <div className="flex flex-col gap-2 border-b border-slate-800/70 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
             Property Tactical Map
@@ -80,12 +80,18 @@ export function PropertyMap({
             Click a zone to filter frames · Click an alert pin for proof
           </p>
         </div>
-        <div className="flex items-center gap-3 text-[11px] text-slate-400">
+        <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
           <span className="flex items-center gap-1">
             <span className="h-2 w-2 rounded-full bg-rose-400" /> Critical
           </span>
           <span className="flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-orange-400" /> High
+          </span>
+          <span className="flex items-center gap-1">
             <span className="h-2 w-2 rounded-full bg-amber-400" /> Medium
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-emerald-400" /> Low
           </span>
           <span className="flex items-center gap-1">
             <span className="h-2 w-2 rounded-full bg-cyan-400" /> Drone
@@ -95,9 +101,9 @@ export function PropertyMap({
 
       <svg
         viewBox="0 0 640 440"
-        className="block h-[330px] w-full select-none sm:h-[380px]"
-        role="img"
-        aria-label="Property patrol map showing zones, drone position, and security alerts"
+        className="block min-h-[330px] w-full flex-1 select-none sm:min-h-[380px]"
+        role="group"
+        aria-label="Property patrol map showing interactive zones, drone position, and security alerts"
       >
         <defs>
           <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
@@ -188,8 +194,17 @@ export function PropertyMap({
           return (
             <g
               key={z.id}
-              className="cursor-pointer transition-opacity hover:opacity-90"
+              role="button"
+              tabIndex={0}
+              aria-label={`Filter frames in ${z.name}${worst ? ` (${worst} alert)` : ""}`}
+              className="cursor-pointer transition-opacity hover:opacity-90 focus:outline-none"
               onClick={() => onSelectZone(z.id)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelectZone(z.id);
+                }
+              }}
             >
               <rect
                 x={z.map_rect.x}
@@ -250,55 +265,112 @@ export function PropertyMap({
         {Array.from(alertsByZone.entries()).map(([zid, zAlerts]) => {
           const z = zoneMap.get(zid);
           if (!z) return null;
-          return zAlerts.slice(0, 4).map((a, idx) => {
-            const col = idx % 2;
-            const row = Math.floor(idx / 2);
-            const px = z.map_rect.x + z.map_rect.w - 22 - col * 24;
-            const py = z.map_rect.y + z.map_rect.h - 22 - row * 24;
-            const color = SEVERITY_COLORS[a.severity];
-            return (
-              <g
-                key={a.alert_id}
-                className="cursor-pointer"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSelectAlert(a);
-                }}
-              >
-                <title>{`${a.severity}: ${a.title}`}</title>
-                {!a.acknowledged && a.severity === "CRITICAL" && (
-                  <circle
-                    cx={px}
-                    cy={py}
-                    r="8"
-                    fill="none"
-                    stroke={color}
-                    strokeWidth="2"
-                    className="alert-pulse-ring"
-                  />
-                )}
-                <circle
-                  cx={px}
-                  cy={py}
-                  r="8"
-                  fill={color}
-                  fillOpacity={a.acknowledged ? 0.35 : 0.92}
-                  stroke="#0f172a"
-                  strokeWidth="2"
-                />
-                <text
-                  x={px}
-                  y={py + 3.5}
-                  textAnchor="middle"
-                  fill="#090d16"
-                  fontSize="9"
-                  fontWeight="800"
+          const visible = zAlerts.slice(0, 4);
+          const overflow = zAlerts.length - visible.length;
+          return (
+            <g key={`pins-${zid}`}>
+              {visible.map((a, idx) => {
+                const col = idx % 2;
+                const row = Math.floor(idx / 2);
+                const px = z.map_rect.x + z.map_rect.w - 22 - col * 24;
+                const py = z.map_rect.y + z.map_rect.h - 22 - row * 24;
+                const color = SEVERITY_COLORS[a.severity];
+                return (
+                  <g
+                    key={a.alert_id}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${a.severity} alert: ${a.title}`}
+                    className="cursor-pointer focus:outline-none"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectAlert(a);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        onSelectAlert(a);
+                      }
+                    }}
+                  >
+                    <title>{`${a.severity}: ${a.title}`}</title>
+                    {!a.acknowledged && a.severity === "CRITICAL" && (
+                      <circle
+                        cx={px}
+                        cy={py}
+                        r="8"
+                        fill="none"
+                        stroke={color}
+                        strokeWidth="2"
+                        className="alert-pulse-ring"
+                      />
+                    )}
+                    <circle
+                      cx={px}
+                      cy={py}
+                      r="8"
+                      fill={color}
+                      fillOpacity={a.acknowledged ? 0.35 : 0.92}
+                      stroke="#0f172a"
+                      strokeWidth="2"
+                    />
+                    <text
+                      x={px}
+                      y={py + 3.5}
+                      textAnchor="middle"
+                      fill="#090d16"
+                      fontSize="9"
+                      fontWeight="800"
+                    >
+                      !
+                    </text>
+                  </g>
+                );
+              })}
+              {overflow > 0 && (
+                <g
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`View ${overflow} more alerts in ${z.name}`}
+                  className="cursor-pointer focus:outline-none"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectZone(zid);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onSelectZone(zid);
+                    }
+                  }}
                 >
-                  !
-                </text>
-              </g>
-            );
-          });
+                  <title>{`${overflow} more alert(s) in ${z.name}`}</title>
+                  <rect
+                    x={z.map_rect.x + z.map_rect.w - 60}
+                    y={z.map_rect.y + z.map_rect.h - 68}
+                    width="34"
+                    height="16"
+                    rx="8"
+                    fill="#0f172a"
+                    stroke="#64748b"
+                    strokeWidth="1"
+                  />
+                  <text
+                    x={z.map_rect.x + z.map_rect.w - 43}
+                    y={z.map_rect.y + z.map_rect.h - 57}
+                    textAnchor="middle"
+                    fill="#e2e8f0"
+                    fontSize="9"
+                    fontWeight="700"
+                  >
+                    +{overflow}
+                  </text>
+                </g>
+              )}
+            </g>
+          );
         })}
 
         {/* Active drone marker + heading cone */}

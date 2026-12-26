@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
   BarChart3,
@@ -44,7 +44,18 @@ const TABS: { id: TabId; label: string; icon: typeof Radar }[] = [
   { id: "chat", label: "Ask Sentinel", icon: MessageSquareText },
 ];
 
+const SEVERITY_RANK = { LOW: 1, MEDIUM: 2, HIGH: 3, CRITICAL: 4 } as const;
+
+function sortAlerts(list: AlertRecord[]): AlertRecord[] {
+  return [...list].sort((a, b) => {
+    const rankDiff = (SEVERITY_RANK[b.severity] || 0) - (SEVERITY_RANK[a.severity] || 0);
+    if (rankDiff !== 0) return rankDiff;
+    return b.timestamp.localeCompare(a.timestamp);
+  });
+}
+
 export default function HomePage() {
+  const sessionReqIdRef = useRef(0);
   const [zones, setZones] = useState<ZoneDef[]>([]);
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string>("demo-24h");
@@ -76,6 +87,7 @@ export default function HomePage() {
   const [selectedFrame, setSelectedFrame] = useState<IndexedFrame | null>(null);
 
   const loadSessionData = useCallback(async (sid: string) => {
+    const reqId = ++sessionReqIdRef.current;
     const [sumRes, frameRes, alertRes, entRes, anaRes, expRes] = await Promise.all([
       api.getSummary(sid),
       api.searchFrames(sid, { top_k: 200 }),
@@ -84,9 +96,11 @@ export default function HomePage() {
       api.getAnalytics(sid),
       api.getExperiments(sid),
     ]);
+    // Ignore stale responses if the operator switched sessions mid-flight
+    if (reqId !== sessionReqIdRef.current) return;
     setSummary(sumRes);
     setFrames(frameRes.results.map((r) => r.frame));
-    setAlerts(alertRes.alerts);
+    setAlerts(sortAlerts(alertRes.alerts));
     setEntities(entRes.entities);
     setAnalytics(anaRes);
     setExperiments(expRes);
@@ -169,9 +183,12 @@ export default function HomePage() {
           const exists = prev.some((a) => a.alert_id === incoming.alert_id);
           const next = exists
             ? prev.map((a) => (a.alert_id === incoming.alert_id ? incoming : a))
-            : [incoming, ...prev];
-          return next;
+            : [...prev, incoming];
+          return sortAlerts(next);
         });
+        setSelectedAlert((curr) =>
+          curr?.alert_id === incoming.alert_id ? incoming : curr
+        );
         if (msg.event === "alert_created") {
           if (incoming.severity === "CRITICAL") {
             toast.error(`${incoming.severity}: ${incoming.title}`);
@@ -189,6 +206,10 @@ export default function HomePage() {
         } else if (st.status === "paused" && st.index === 0) {
           setFrames([]);
           setAlerts([]);
+          setEntities([]);
+          setAnalytics(null);
+          setSummary(null);
+          setDrawerOpen(false);
         }
       }
     },
@@ -221,6 +242,9 @@ export default function HomePage() {
       if (action === "reset") {
         setFrames([]);
         setAlerts([]);
+        setEntities([]);
+        setAnalytics(null);
+        setSummary(null);
         setDrawerOpen(false);
       } else if (action === "step") {
         await loadSessionData(activeSessionId);
@@ -285,16 +309,23 @@ export default function HomePage() {
     setDrawerOpen(true);
   };
 
-  const openFrameById = async (frameId: string) => {
+  const openFrameById = async (frameId: string, preserveAlert = false) => {
     const local = frames.find((f) => f.frame_id === frameId);
     if (local) {
-      openFrameDrawer(local);
+      if (preserveAlert) {
+        setSelectedFrame(local);
+        setDrawerOpen(true);
+      } else {
+        openFrameDrawer(local);
+      }
       return;
     }
     try {
       const detail = await api.getFrameDetail(activeSessionId, frameId);
       setSelectedFrame(detail.frame);
-      setSelectedAlert(detail.alerts[0] || null);
+      if (!preserveAlert) {
+        setSelectedAlert(detail.alerts[0] || null);
+      }
       setDrawerOpen(true);
     } catch {
       toast.error(`Frame ${frameId} not found`);
@@ -302,6 +333,12 @@ export default function HomePage() {
   };
 
   const latestFrame = frames.length > 0 ? frames[frames.length - 1] : null;
+  const activeSessionMode =
+    sessions.find((s) => s.id === activeSessionId)?.mode ?? "simulated";
+  // Derive drawer alert from live alerts array so merged frames/acks stay in sync
+  const liveSelectedAlert = selectedAlert
+    ? alerts.find((a) => a.alert_id === selectedAlert.alert_id) || selectedAlert
+    : null;
   const criticalCount = alerts.filter(
     (a) => a.severity === "CRITICAL" && !a.acknowledged
   ).length;
@@ -360,12 +397,13 @@ export default function HomePage() {
               <div className="space-y-4">
                 <LiveReplayBar
                   replayState={replayState}
+                  frameCount={frames.length}
                   onReplay={handleReplay}
                   onInject={handleInject}
                   busy={busy}
                 />
 
-                <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch">
                   <div className="lg:col-span-7">
                     <PropertyMap
                       zones={zones}
@@ -396,6 +434,7 @@ export default function HomePage() {
               <ActivityLog
                 frames={frames}
                 entities={entities}
+                zones={zones}
                 onSelectFrame={openFrameDrawer}
               />
             )}
@@ -403,6 +442,7 @@ export default function HomePage() {
             {activeTab === "explorer" && (
               <FrameExplorer
                 sessionId={activeSessionId}
+                sessionMode={activeSessionMode}
                 zones={zones}
                 initialZone={explorerZone}
                 onSelectFrame={openFrameDrawer}
@@ -416,6 +456,7 @@ export default function HomePage() {
             {activeTab === "chat" && (
               <AskSentinelChat
                 sessionId={activeSessionId}
+                sessionMode={activeSessionMode}
                 onSelectFrameId={openFrameById}
               />
             )}
@@ -426,11 +467,11 @@ export default function HomePage() {
       <EvidenceDrawer
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        alert={selectedAlert}
+        alert={liveSelectedAlert}
         frame={selectedFrame}
         allFrames={frames}
         entities={entities}
-        onSelectFrameId={openFrameById}
+        onSelectFrameId={(fid) => openFrameById(fid, Boolean(liveSelectedAlert))}
         onAckAlert={handleAckAlert}
       />
     </div>

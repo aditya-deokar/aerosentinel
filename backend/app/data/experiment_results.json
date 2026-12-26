@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-27T00:22:28",
+  "generated_at": "2026-12-27T00:54:00",
   "dataset": "demo_session.json (30 frames)",
   "exp1_alerting": {
     "name": "Experiment 1: Alerting Strategy (30-frame ground truth)",
@@ -24,7 +24,7 @@
         "precision": 1.0,
         "recall": 1.0,
         "f1": 1.0,
-        "avg_latency_ms": 5.46,
+        "avg_latency_ms": 5.83,
         "enrichment_llm_calls": 0
       },
       {
@@ -35,10 +35,13 @@
         "precision": 1.0,
         "recall": 1.0,
         "f1": 1.0,
-        "avg_latency_ms": 5.46,
+        "avg_latency_ms": 5.83,
+        "latency_scope": "local_rules_only",
         "enrichment_llm_calls": 18,
+        "total_pipeline_llm_calls": 48,
         "triggered_frames": 14,
-        "call_reduction_vs_naive_pct": 70.0
+        "call_reduction_vs_naive_pct": 70.0,
+        "total_call_reduction_vs_naive_pct": 20.0
       }
     ]
   },
@@ -114,7 +117,7 @@
         "top3_hybrid": [
           "F25",
           "F26",
-          "F03"
+          "F28"
         ],
         "hit_at_3": true
       },
@@ -163,8 +166,8 @@
         "query": "low drone battery",
         "top3_hybrid": [
           "F30",
-          "F22",
-          "F21"
+          "F29",
+          "F15"
         ],
         "hit_at_3": true
       },
@@ -174,7 +177,7 @@
         "top3_hybrid": [
           "F10",
           "F11",
-          "F30"
+          "F14"
         ],
         "hit_at_3": true
       },
@@ -204,9 +207,9 @@
     "name": "Experiment 3: Context Compression (Raw JSON vs. Compact Digest)",
     "raw_chars": 30366,
     "raw_approx_tokens": 7591,
-    "digest_chars": 2830,
-    "digest_approx_tokens": 707,
-    "token_reduction_pct": 90.7,
+    "digest_chars": 2686,
+    "digest_approx_tokens": 671,
+    "token_reduction_pct": 91.2,
     "facts_preserved": 5,
     "facts_total": 5,
     "fact_checks": {

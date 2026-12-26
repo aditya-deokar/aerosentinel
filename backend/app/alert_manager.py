@@ -81,7 +81,10 @@ class AlertManager:
         Returns (alert_record, is_new).
         """
         ts = normalize_timestamp(event_ts)
-        dedup_key = (session_id, match.rule_id, match.zone, match.entity_key)
+        # Deduplicate returning-vehicle alerts across zones on the same visit;
+        # keep zone-scoped dedup for location-bound alerts (gate vs warehouse).
+        dedup_zone = "*" if match.rule_id == "repeat_unknown_vehicle" else match.zone
+        dedup_key = (session_id, match.rule_id, dedup_zone, match.entity_key)
         cooldown = float(self.cfg.alert_cooldown_seconds)
 
         existing_ref = self._active_by_key.get(dedup_key)
@@ -95,12 +98,10 @@ class AlertManager:
                     if frame_id not in merged_frames:
                         merged_frames.append(frame_id)
                     # Escalate severity if the newer frame is more severe
-                    new_sev = (
-                        match.severity
-                        if SEVERITY_RANK.get(match.severity, 0)
-                        > SEVERITY_RANK.get(existing.severity, 0)
-                        else existing.severity
+                    escalated = SEVERITY_RANK.get(match.severity, 0) > SEVERITY_RANK.get(
+                        existing.severity, 0
                     )
+                    new_sev = match.severity if escalated else existing.severity
                     updated = existing.model_copy(
                         update={
                             "evidence_frame_ids": merged_frames,
@@ -109,6 +110,8 @@ class AlertManager:
                             "explanation": explanation_override or existing.explanation,
                             "recommended_action": action_override or existing.recommended_action,
                             "timestamp": max(existing.timestamp, ts),
+                            # Reopen alert for operator review when severity escalates
+                            "acknowledged": False if escalated else existing.acknowledged,
                         }
                     )
                     saved = self.db.upsert_alert(updated)

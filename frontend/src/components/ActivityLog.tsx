@@ -2,25 +2,31 @@
 
 import { useState } from "react";
 import { AlertCircle, MapPin, Repeat } from "lucide-react";
-import type { EntityRecord, IndexedFrame } from "@/lib/types";
+import type { EntityRecord, IndexedFrame, ZoneDef } from "@/lib/types";
 
 interface ActivityLogProps {
   frames: IndexedFrame[];
   entities: EntityRecord[];
+  zones: ZoneDef[];
   onSelectFrame: (frame: IndexedFrame) => void;
 }
 
 export function ActivityLog({
   frames,
   entities,
+  zones: zoneDefs,
   onSelectFrame,
 }: ActivityLogProps) {
   const [zoneFilter, setZoneFilter] = useState("all");
   const zones = Array.from(new Set(frames.map((f) => f.zone)));
+  const zoneNames = new Map(zoneDefs.map((z) => [z.id, z.name]));
   const entityMap = new Map(entities.map((e) => [e.entity_id, e]));
+  const activeZoneFilter = zones.includes(zoneFilter) ? zoneFilter : "all";
 
   const filtered =
-    zoneFilter === "all" ? frames : frames.filter((f) => f.zone === zoneFilter);
+    activeZoneFilter === "all"
+      ? frames
+      : frames.filter((f) => f.zone === activeZoneFilter);
 
   return (
     <div className="rounded-xl border border-slate-800/80 bg-[#0b1222]">
@@ -35,21 +41,29 @@ export function ActivityLog({
         </div>
 
         <select
-          value={zoneFilter}
+          id="activity-zone-filter"
+          name="activityZone"
+          aria-label="Filter activity log by zone"
+          value={activeZoneFilter}
           onChange={(e) => setZoneFilter(e.target.value)}
           className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 focus:border-cyan-500/50 focus:outline-none"
         >
           <option value="all">All zones</option>
           {zones.map((z) => (
             <option key={z} value={z}>
-              {z.replaceAll("_", " ")}
+              {zoneNames.get(z) || z.replaceAll("_", " ")}
             </option>
           ))}
         </select>
       </div>
 
       <div className="divide-y divide-slate-800/70">
-        {filtered.map((f) => {
+        {filtered.length === 0 ? (
+          <div className="px-4 py-12 text-center text-xs text-slate-400">
+            No activity frames recorded in this view.
+          </div>
+        ) : (
+          filtered.map((f) => {
           const repeatEnt = f.entity_ids
             .map((id) => entityMap.get(id))
             .find((e) => e && e.visit_count >= 2);
@@ -110,7 +124,8 @@ export function ActivityLog({
               </div>
             </button>
           );
-        })}
+        })
+        )}
       </div>
     </div>
   );

@@ -7,6 +7,7 @@ import type { QAResponse } from "@/lib/types";
 
 interface AskSentinelChatProps {
   sessionId: string;
+  sessionMode?: "simulated" | "aerial_video";
   onSelectFrameId: (frameId: string) => void;
 }
 
@@ -18,7 +19,7 @@ interface ChatMessage {
   generatedBy?: string;
 }
 
-const SUGGESTED_PROMPTS = [
+const SIM_SUGGESTED_PROMPTS = [
   "What objects were in the video?",
   "How many times did the blue Ford F150 enter today?",
   "Was anyone near the gate at midnight?",
@@ -26,50 +27,92 @@ const SUGGESTED_PROMPTS = [
   "Was a red helicopter seen?",
 ];
 
+const AERIAL_SUGGESTED_PROMPTS = [
+  "What objects were in the video?",
+  "Were any cars seen near the perimeter fence?",
+  "Were there any drone battery or telemetry issues?",
+  "Was a red helicopter seen?",
+];
+
+const INITIAL_MESSAGE: ChatMessage = {
+  role: "assistant",
+  content:
+    "I am AeroSentinel. Ask anything about this drone session — I query the indexed frame history, cross-frame entities, and alerts directly, and cite every supporting frame.",
+};
+
+function renderFormattedText(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-slate-50">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
+}
+
 export function AskSentinelChat({
   sessionId,
+  sessionMode = "simulated",
   onSelectFrameId,
 }: AskSentinelChatProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      role: "assistant",
-      content:
-        "I am AeroSentinel. Ask anything about this drone session — I query the indexed frame history, cross-frame entities, and alerts directly, and cite every supporting frame.",
-    },
-  ]);
+  const suggestedPrompts =
+    sessionMode === "aerial_video" ? AERIAL_SUGGESTED_PROMPTS : SIM_SUGGESTED_PROMPTS;
+  const [threadsBySession, setThreadsBySession] = useState<
+    Record<string, ChatMessage[]>
+  >({});
   const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loadingSession, setLoadingSession] = useState<string | null>(null);
+
+  const messages = threadsBySession[sessionId] || [INITIAL_MESSAGE];
+  const loading = loadingSession === sessionId;
 
   const sendQuestion = async (question: string) => {
     const q = question.trim();
     if (!q || loading) return;
+    const targetSession = sessionId;
     setInput("");
-    setMessages((prev) => [...prev, { role: "user", content: q }]);
-    setLoading(true);
+    setThreadsBySession((prev) => ({
+      ...prev,
+      [targetSession]: [
+        ...(prev[targetSession] || [INITIAL_MESSAGE]),
+        { role: "user", content: q },
+      ],
+    }));
+    setLoadingSession(targetSession);
     try {
-      const resp: QAResponse = await api.ask(sessionId, q);
-      setMessages((prev) => [
+      const resp: QAResponse = await api.ask(targetSession, q);
+      setThreadsBySession((prev) => ({
         ...prev,
-        {
-          role: "assistant",
-          content: resp.answer,
-          citedFrameIds: resp.cited_frame_ids,
-          toolsUsed: resp.tools_used,
-          generatedBy: resp.generated_by,
-        },
-      ]);
+        [targetSession]: [
+          ...(prev[targetSession] || [INITIAL_MESSAGE]),
+          {
+            role: "assistant",
+            content: resp.answer,
+            citedFrameIds: resp.cited_frame_ids,
+            toolsUsed: resp.tools_used,
+            generatedBy: resp.generated_by,
+          },
+        ],
+      }));
     } catch (err) {
-      setMessages((prev) => [
+      setThreadsBySession((prev) => ({
         ...prev,
-        {
-          role: "assistant",
-          content: `Could not reach AeroSentinel backend: ${
-            err instanceof Error ? err.message : "unknown error"
-          }`,
-        },
-      ]);
+        [targetSession]: [
+          ...(prev[targetSession] || [INITIAL_MESSAGE]),
+          {
+            role: "assistant",
+            content: `Could not reach AeroSentinel backend: ${
+              err instanceof Error ? err.message : "unknown error"
+            }`,
+          },
+        ],
+      }));
     } finally {
-      setLoading(false);
+      setLoadingSession((curr) => (curr === targetSession ? null : curr));
     }
   };
 
@@ -91,7 +134,7 @@ export function AskSentinelChat({
 
       {/* Starter prompt chips */}
       <div className="flex flex-wrap gap-1.5 border-b border-slate-800/60 bg-slate-900/40 px-4 py-2.5">
-        {SUGGESTED_PROMPTS.map((p) => (
+        {suggestedPrompts.map((p) => (
           <button
             key={p}
             onClick={() => sendQuestion(p)}
@@ -125,7 +168,7 @@ export function AskSentinelChat({
                   : "border border-slate-800 bg-slate-900/80 text-slate-200"
               }`}
             >
-              <div>{m.content}</div>
+              <div>{renderFormattedText(m.content)}</div>
 
               {m.citedFrameIds && m.citedFrameIds.length > 0 && (
                 <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
@@ -180,6 +223,9 @@ export function AskSentinelChat({
         className="flex items-center gap-2 border-t border-slate-800/80 bg-slate-900/60 p-3"
       >
         <input
+          id="ask-sentinel-input"
+          name="question"
+          aria-label="Ask a question about this drone session"
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}

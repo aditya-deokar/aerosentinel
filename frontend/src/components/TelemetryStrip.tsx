@@ -6,6 +6,7 @@ import {
   Gauge,
   Navigation,
   PlaneLanding,
+  Wifi,
   WifiOff,
 } from "lucide-react";
 import type { IndexedFrame } from "@/lib/types";
@@ -54,7 +55,7 @@ export function TelemetryStrip({ frame }: TelemetryStripProps) {
     {
       label: "Telemetry Link",
       value: stale ? "STALE GAP" : frame ? "Synced" : "—",
-      icon: WifiOff,
+      icon: stale ? WifiOff : Wifi,
       tone: stale ? "text-amber-400" : "text-emerald-400",
       warn: stale,
     },

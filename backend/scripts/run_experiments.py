@@ -169,6 +169,9 @@ def run_exp1_alerting(frames, telemetry, gt, db: Database, pipe: AeroSentinelPip
     hybrid_enrichment_calls = sum(len(res.alerts) for res in results)
     naive_per_frame_calls = len(frames) * 2  # obs + alert eval on every single frame
     reduction_pct = round((1.0 - (hybrid_enrichment_calls / naive_per_frame_calls)) * 100.0, 1)
+    # Full pipeline in hybrid mode also calls observe once per frame
+    hybrid_total_llm_calls = len(frames) + hybrid_enrichment_calls
+    total_reduction_pct = round((1.0 - (hybrid_total_llm_calls / naive_per_frame_calls)) * 100.0, 1)
 
     return {
         "name": "Experiment 1: Alerting Strategy (30-frame ground truth)",
@@ -189,10 +192,14 @@ def run_exp1_alerting(frames, telemetry, gt, db: Database, pipe: AeroSentinelPip
             {
                 "name": "Hybrid (Rules + Selective LLM)",
                 **rules_metrics,
+                # Latency reflects local rule + memory evaluation (excludes live LLM RTT)
                 "avg_latency_ms": round(rules_ms, 2),
+                "latency_scope": "local_rules_only",
                 "enrichment_llm_calls": hybrid_enrichment_calls,
+                "total_pipeline_llm_calls": hybrid_total_llm_calls,
                 "triggered_frames": triggered_frames,
                 "call_reduction_vs_naive_pct": reduction_pct,
+                "total_call_reduction_vs_naive_pct": total_reduction_pct,
             },
         ],
     }
@@ -296,7 +303,16 @@ def render_charts(results: dict[str, Any]) -> list[Path]:
 
     # Chart 1: Alerting Precision / Recall / F1
     exp1 = results["exp1_alerting"]["strategies"]
-    labels = ["Stateless\nSingle-Frame" if "Stateless" in s["name"] else ("Rules + Memory\n(Fallback)" if "Fallback" in s["name"] else "Hybrid\n(Rules + LLM)") for s in exp1]
+    labels = [
+        "Stateless\nSingle-Frame"
+        if "Stateless" in s["name"]
+        else (
+            "Pure LLM\n(Live Gemini)"
+            if "Pure LLM" in s["name"]
+            else ("Rules + Memory\n(Fallback)" if "Fallback" in s["name"] else "Hybrid\n(Rules + LLM)")
+        )
+        for s in exp1
+    ]
     precision = [s["precision"] * 100 for s in exp1]
     recall = [s["recall"] * 100 for s in exp1]
     f1 = [s["f1"] * 100 for s in exp1]

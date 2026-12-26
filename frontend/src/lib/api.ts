@@ -39,7 +39,7 @@ export const api = {
   getSessions: () => fetchJson<{ sessions: SessionInfo[] }>("/api/sessions"),
   getSummary: (sessionId: string, refresh = false) =>
     fetchJson<SessionSummary>(
-      `/api/sessions/${sessionId}/summary${refresh ? "?refresh=true" : ""}`
+      `/api/sessions/${encodeURIComponent(sessionId)}/summary${refresh ? "?refresh=true" : ""}`
     ),
   searchFrames: (
     sessionId: string,
@@ -64,15 +64,15 @@ export const api = {
       count: number;
       mode: SearchMode;
       results: SearchHit[];
-    }>(`/api/sessions/${sessionId}/frames${suffix}`);
+    }>(`/api/sessions/${encodeURIComponent(sessionId)}/frames${suffix}`);
   },
   getFrameDetail: (sessionId: string, frameId: string) =>
     fetchJson<FrameDetailResponse>(
-      `/api/sessions/${sessionId}/frames/${frameId}`
+      `/api/sessions/${encodeURIComponent(sessionId)}/frames/${encodeURIComponent(frameId)}`
     ),
   getEntities: (sessionId: string) =>
     fetchJson<{ count: number; entities: EntityRecord[] }>(
-      `/api/sessions/${sessionId}/entities`
+      `/api/sessions/${encodeURIComponent(sessionId)}/entities`
     ),
   getAlerts: (sessionId: string, severity?: string) =>
     fetchJson<{
@@ -80,19 +80,19 @@ export const api = {
       unacknowledged_count: number;
       alerts: AlertRecord[];
     }>(
-      `/api/sessions/${sessionId}/alerts${
+      `/api/sessions/${encodeURIComponent(sessionId)}/alerts${
         severity ? `?severity=${encodeURIComponent(severity)}` : ""
       }`
     ),
   ackAlert: (alertId: string, acknowledged?: boolean) =>
-    fetchJson<{ alert: AlertRecord }>(`/api/alerts/${alertId}/ack`, {
+    fetchJson<{ alert: AlertRecord }>(`/api/alerts/${encodeURIComponent(alertId)}/ack`, {
       method: "POST",
       body: JSON.stringify({ acknowledged: acknowledged ?? null }),
     }),
   getAnalytics: (sessionId: string) =>
-    fetchJson<AnalyticsData>(`/api/sessions/${sessionId}/analytics`),
+    fetchJson<AnalyticsData>(`/api/sessions/${encodeURIComponent(sessionId)}/analytics`),
   ask: (sessionId: string, question: string) =>
-    fetchJson<QAResponse>(`/api/sessions/${sessionId}/ask`, {
+    fetchJson<QAResponse>(`/api/sessions/${encodeURIComponent(sessionId)}/ask`, {
       method: "POST",
       body: JSON.stringify({ question }),
     }),
@@ -101,7 +101,7 @@ export const api = {
       kind: InjectKind;
       alerts: AlertRecord[];
       summary: SessionSummary;
-    }>(`/api/sessions/${sessionId}/inject`, {
+    }>(`/api/sessions/${encodeURIComponent(sessionId)}/inject`, {
       method: "POST",
       body: JSON.stringify({ kind }),
     }),
@@ -111,12 +111,12 @@ export const api = {
     speed = 2
   ) =>
     fetchJson<{ replay_state: ReplayState }>(
-      `/api/sessions/${sessionId}/replay`,
+      `/api/sessions/${encodeURIComponent(sessionId)}/replay`,
       {
         method: "POST",
         body: JSON.stringify({ action, speed }),
       }
     ),
   getExperiments: (sessionId: string) =>
-    fetchJson<ExperimentsResponse>(`/api/sessions/${sessionId}/experiments`),
+    fetchJson<ExperimentsResponse>(`/api/sessions/${encodeURIComponent(sessionId)}/experiments`),
 };

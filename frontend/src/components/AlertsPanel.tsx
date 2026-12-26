@@ -48,7 +48,7 @@ export function AlertsPanel({
         </div>
 
         <div className="mt-2 flex flex-wrap gap-1">
-          {["ALL", "CRITICAL", "HIGH", "MEDIUM"].map((sev) => (
+          {["ALL", "CRITICAL", "HIGH", "MEDIUM", "LOW"].map((sev) => (
             <button
               key={sev}
               onClick={() => setFilter(sev)}
@@ -64,15 +64,19 @@ export function AlertsPanel({
         </div>
       </div>
 
-      <div className="max-h-[420px] flex-1 space-y-2 overflow-y-auto p-3">
+      <div className="max-h-[420px] flex-1 space-y-2 overflow-y-auto p-3 lg:max-h-[468px]">
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-800 py-12 text-center">
             <CheckCircle2 className="h-7 w-7 text-emerald-500/70" />
             <p className="mt-2 text-xs font-medium text-slate-300">
-              No security alerts in this view
+              {filter === "ALL"
+                ? "No security alerts in this view"
+                : `No ${filter} alerts in this session`}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
-              All monitored zones remain clear.
+              {alerts.length === 0
+                ? "All monitored zones remain clear."
+                : `${alerts.length} alert${alerts.length === 1 ? "" : "s"} active at other severity levels.`}
             </p>
           </div>
         ) : (

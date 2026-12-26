@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from typing import Any, Literal
 
 from app.agent.llm import LLMClient
+from app.config import settings
 from app.db import Database
 from app.schemas import QAResponse
 
@@ -148,7 +149,7 @@ def tool_get_session_stats(database: Database, session_id: str) -> dict[str, Any
             b = f.telemetry.battery_pct
             if min_bat is None or b < min_bat:
                 min_bat = b
-            if b < 20.0:
+            if b < settings.low_battery_threshold_pct:
                 low_bat_ids.append(f.frame_id)
         for o in f.objects:
             obj_counts[o.object_type] = obj_counts.get(o.object_type, 0) + o.count
@@ -206,14 +207,20 @@ def extract_query_filters(
     elif "dock" in q_low:
         filters["zone"] = "dock_pad"
 
-    if any(k in q_low for k in ("f150", "ford", "truck", "pickup")):
+    if any(k in q_low for k in ("f150", "f-150", "ford", "truck", "pickup")):
         filters["object_type"] = "truck"
-    elif "van" in q_low:
+    elif re.search(r"\bvan\b", q_low):
         filters["object_type"] = "van"
-    elif "sedan" in q_low or "car" in q_low:
+    elif re.search(r"\b(?:sedan|car)\b", q_low):
         filters["object_type"] = "car"
-    elif any(k in q_low for k in ("backpack", "bag", "package", "suitcase")):
+    elif re.search(r"\bbackpack\b", q_low):
         filters["object_type"] = "backpack"
+    elif re.search(r"\bsuitcase\b", q_low):
+        filters["object_type"] = "suitcase"
+    elif re.search(r"\bpackage\b", q_low):
+        filters["object_type"] = "package"
+    elif re.search(r"\bparcel\b", q_low):
+        filters["object_type"] = "parcel"
 
     # Extract explicit time ranges like "between 9 AM and 12 PM"
     m_range = _TIME_RANGE_RE.search(q_low)
@@ -268,7 +275,8 @@ def _detect_absent_subject(question: str, all_frames_text: str) -> str | None:
         "red truck",
     )
     for subj in unusual_subjects:
-        if subj in q_low and subj not in all_frames_text:
+        pat = re.compile(rf"\b{re.escape(subj)}s?\b")
+        if pat.search(q_low) and pat.search(all_frames_text) is None:
             return subj
     return None
 
@@ -292,17 +300,29 @@ def _build_fallback_answer(
             [],
         )
 
-    # Entity visit / repeat question
-    if entities and any(k in q_low for k in ("how many", "twice", "times", "return", "enter", "ford", "f150")):
+    # Entity visit / repeat question (only when matched entities align with query intent)
+    if entities and any(k in q_low for k in ("how many", "twice", "times", "return", "enter", "ford", "f150", "f-150")):
         ent = entities[0]
+        if filters["zone"] and not any(
+            k in q_low for k in ("ford", "f150", "f-150", "truck", "pickup", "van", "car", "sedan")
+        ):
+            zone_ents = [e for e in entities if filters["zone"] in e["zones_visited"]]
+            if zone_ents:
+                ent = zone_ents[0]
         fids = ent["frame_ids"]
-        cite_str = ", ".join(f"[Frame {fid}]" for fid in fids[:6])
+        shown_fids = fids[:8]
+        cite_str = ", ".join(f"[Frame {fid}]" for fid in shown_fids)
         zones_str = ", ".join(z.replace("_", " ") for z in ent["zones_visited"])
+        frame_note = (
+            f"{len(fids)} frames: {cite_str}"
+            if len(shown_fids) == len(fids)
+            else f"{len(fids)} frames, showing {len(shown_fids)}: {cite_str}"
+        )
         return (
             f"{ent['name']} appeared with **{ent['visit_count']} distinct visit"
             f"{'s' if ent['visit_count'] != 1 else ''}** between {ent['first_seen']} and {ent['last_seen']} "
-            f"across {zones_str} ({len(fids)} frames: {cite_str}).",
-            fids[:6],
+            f"across {zones_str} ({frame_note}).",
+            shown_fids,
         )
 
     # Battery / telemetry health question
@@ -415,13 +435,17 @@ def answer_question(
     tools_used.append("get_session_stats")
     evidence["stats"] = stats
 
-    # 2. Entity history lookup for repeat/count/vehicle questions
+    # 2. Entity history lookup matching the actual queried subject (never default blindly to "truck")
     entities: list[dict[str, Any]] = []
-    if filters["object_type"] or any(k in q_low for k in ("how many", "twice", "times", "return", "ford", "f150", "truck")):
-        lookup = filters["object_type"] or ("blue ford f150" if "f150" in q_low or "ford" in q_low else "truck")
-        if "f150" in q_low or "ford" in q_low:
-            lookup = "blue_ford_f150"
-        entities = tool_get_entity_history(database, session_id, lookup)
+    entity_lookup: str | None = None
+    if any(k in q_low for k in ("f150", "f-150", "ford")):
+        entity_lookup = "blue_ford_f150"
+    elif filters["object_type"]:
+        entity_lookup = filters["object_type"]
+    elif re.search(r"\b(?:person|people|someone|anyone|intruder|gardener|courier)\b", q_low):
+        entity_lookup = "person"
+    if entity_lookup:
+        entities = tool_get_entity_history(database, session_id, entity_lookup)
         tools_used.append("get_entity_history")
         evidence["entities"] = entities
         for e in entities:

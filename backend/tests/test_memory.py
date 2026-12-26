@@ -34,5 +34,34 @@ def test_normal_frames_have_zero_alerts(seeded_db: Database):
 
 
 def test_negation_phrases_do_not_create_phantom_objects(seeded_db: Database):
+    from app.agent.llm import fallback_extract_observation
+    from app.entities import _slug
+    from app.schemas import FrameInput
+
     assert seeded_db.get_frame_by_id("demo-24h", "F01").objects == []
     assert seeded_db.get_frame_by_id("demo-24h", "F02").objects == []
+
+    neg = FrameInput(
+        frame_id="N1",
+        session_id="s",
+        timestamp="2026-12-26T12:00:00",
+        description="No blue Ford F150 seen; empty driveway, no unattended backpack.",
+    )
+    assert fallback_extract_observation(neg).objects == []
+
+    substr = FrameInput(
+        frame_id="N2",
+        session_id="s",
+        timestamp="2026-12-26T12:00:00",
+        description="Gardener carrying shears past garbage cans on canvas.",
+    )
+    assert [o.object_type for o in fallback_extract_observation(substr).objects] == ["person"]
+
+    departed = FrameInput(
+        frame_id="N3",
+        session_id="s",
+        timestamp="2026-12-26T12:00:00",
+        description="Blue Ford F150 departed the driveway.",
+    )
+    assert fallback_extract_observation(departed).activity == "exiting"
+    assert _slug("Ford F-150") == _slug("Ford F150")

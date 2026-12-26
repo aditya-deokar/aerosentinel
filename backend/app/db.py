@@ -143,14 +143,15 @@ class AlertORM(Base):
     acknowledged = Column(Boolean, nullable=False, default=False)
 
 
-def sanitize_fts_query(raw_query: str) -> str:
+def sanitize_fts_query(raw_query: str, *, operator: str = "OR") -> str:
     """Convert arbitrary user text into a safe FTS5 MATCH query."""
     tokens = _FTS_TOKEN_RE.findall(raw_query.lower())
     if not tokens:
         return ""
     # Prefix matching on longer tokens helps e.g. "loiter" match "loitering"
     safe_terms = [f'"{tok}"*' if len(tok) >= 4 else f'"{tok}"' for tok in tokens]
-    return " OR ".join(dict.fromkeys(safe_terms))
+    joiner = " AND " if operator.upper() == "AND" else " OR "
+    return joiner.join(dict.fromkeys(safe_terms))
 
 
 def _row_to_frame(row: FrameORM) -> IndexedFrameRecord:
@@ -248,6 +249,7 @@ class Database:
                 cursor = dbapi_conn.cursor()
                 cursor.execute("PRAGMA journal_mode=WAL;")
                 cursor.execute("PRAGMA synchronous=NORMAL;")
+                cursor.execute("PRAGMA busy_timeout=5000;")
                 cursor.close()
 
         self.SessionLocal = sessionmaker(
@@ -652,9 +654,10 @@ class Database:
                 q = q.filter(FrameORM.zone == zone)
             if object_type:
                 token = object_type.strip().lower()
+                # Match exact space-delimited object types so "car" never matches "carrying"
+                rows_filter = f" {token} "
                 q = q.filter(
-                    (FrameORM.object_types_text.ilike(f"%{token}%"))
-                    | (FrameORM.searchable_text.ilike(f"%{token}%"))
+                    ((" " + FrameORM.object_types_text + " ").ilike(f"%{rows_filter}%"))
                 )
             if start_time:
                 q = q.filter(FrameORM.timestamp >= normalize_timestamp(start_time))
@@ -681,41 +684,98 @@ class Database:
             allowed_pks = {r.id for r in rows}
             row_by_pk = {r.id: r for r in rows}
 
-            # 1) Keyword ranking via SQLite FTS5 BM25
+            # 1) Keyword ranking via SQLite FTS5 BM25 (or token-overlap fallback on Postgres)
             kw_ranks: dict[str, int] = {}
-            if mode in ("keyword", "hybrid") and self.is_sqlite:
-                fts_expr = sanitize_fts_query(cleaned_query)
-                if fts_expr:
-                    fts_rows = s.execute(
-                        text(
-                            """
-                            SELECT frame_pk, bm25(frames_fts) AS rank_score
-                            FROM frames_fts
-                            WHERE session_id = :sid AND frames_fts MATCH :expr
-                            ORDER BY rank_score ASC
-                            """
-                        ),
-                        {"sid": session_id, "expr": fts_expr},
-                    ).fetchall()
-                    rank = 1
-                    for fts_pk, _bm25 in fts_rows:
-                        if fts_pk in allowed_pks:
-                            kw_ranks[fts_pk] = rank
-                            rank += 1
+            if mode in ("keyword", "hybrid"):
+                if self.is_sqlite:
+                    fts_and = sanitize_fts_query(cleaned_query, operator="AND")
+                    fts_or = sanitize_fts_query(cleaned_query, operator="OR")
+                    fts_rows: list[Any] = []
+                    # Prefer strict AND matches when present so "blue backpack" doesn't rank blue trucks alone
+                    if fts_and:
+                        and_rows = s.execute(
+                            text(
+                                """
+                                SELECT frame_pk, bm25(frames_fts) AS rank_score
+                                FROM frames_fts
+                                WHERE session_id = :sid AND frames_fts MATCH :expr
+                                ORDER BY rank_score ASC
+                                """
+                            ),
+                            {"sid": session_id, "expr": fts_and},
+                        ).fetchall()
+                        fts_rows = [row for row in and_rows if row[0] in allowed_pks]
+                    if not fts_rows and fts_or:
+                        or_rows = s.execute(
+                            text(
+                                """
+                                SELECT frame_pk, bm25(frames_fts) AS rank_score
+                                FROM frames_fts
+                                WHERE session_id = :sid AND frames_fts MATCH :expr
+                                ORDER BY rank_score ASC
+                                """
+                            ),
+                            {"sid": session_id, "expr": fts_or},
+                        ).fetchall()
+                        fts_rows = [row for row in or_rows if row[0] in allowed_pks]
+                    for rank, (fts_pk, _bm25) in enumerate(fts_rows, start=1):
+                        kw_ranks[fts_pk] = rank
+                else:
+                    q_tokens = list(dict.fromkeys(_FTS_TOKEN_RE.findall(cleaned_query.lower())))
+                    if q_tokens:
+                        scored_kw: list[tuple[str, int]] = []
+                        for r in rows:
+                            hay = f"{r.zone} {r.searchable_text}".lower()
+                            hay_tokens = set(_FTS_TOKEN_RE.findall(hay))
+                            hits = sum(
+                                1
+                                for tok in q_tokens
+                                if tok in hay_tokens
+                                or (len(tok) >= 4 and any(ht.startswith(tok) for ht in hay_tokens))
+                            )
+                            if hits > 0:
+                                scored_kw.append((r.id, hits))
+                        scored_kw.sort(key=lambda item: item[1], reverse=True)
+                        for rank, (pk, _hits) in enumerate(scored_kw, start=1):
+                            kw_ranks[pk] = rank
 
-            # 2) Vector ranking via cosine similarity (with dimension-mismatch guard)
+            # 2) Vector ranking via cosine similarity (only embed for models actually stored)
             vec_ranks: dict[str, int] = {}
             vec_sims: dict[str, float] = {}
             if mode in ("vector", "hybrid"):
-                live_q_vec, _q_model = embed_text(cleaned_query)
-                fallback_q_vec, _fb_model = embed_text(cleaned_query, force_fallback=True)
-                scored_vecs: list[tuple[str, float]] = []
+                parsed_docs: list[tuple[FrameORM, list[float]]] = []
+                needs_live = False
+                needs_fallback = False
                 for r in rows:
                     doc_vec = json.loads(r.embedding_json or "[]")
                     if not doc_vec:
                         continue
-                    q_vec = live_q_vec if len(live_q_vec) == len(doc_vec) else fallback_q_vec
-                    if len(q_vec) != len(doc_vec):
+                    parsed_docs.append((r, doc_vec))
+                    if (r.embedding_model or "").startswith("fallback:") or not r.embedding_model:
+                        needs_fallback = True
+                    else:
+                        needs_live = True
+
+                live_q_vec: list[float] | None = None
+                if needs_live:
+                    live_q_vec, live_model = embed_text(cleaned_query)
+                    if live_model.startswith("fallback:"):
+                        fallback_q_vec: list[float] | None = live_q_vec
+                    else:
+                        fallback_q_vec = None
+                else:
+                    fallback_q_vec = None
+
+                if needs_fallback and fallback_q_vec is None:
+                    fallback_q_vec, _fb_model = embed_text(cleaned_query, force_fallback=True)
+
+                scored_vecs: list[tuple[str, float]] = []
+                for r, doc_vec in parsed_docs:
+                    if live_q_vec is not None and len(live_q_vec) == len(doc_vec):
+                        q_vec = live_q_vec
+                    elif fallback_q_vec is not None and len(fallback_q_vec) == len(doc_vec):
+                        q_vec = fallback_q_vec
+                    else:
                         continue
                     sim = cosine_similarity(q_vec, doc_vec)
                     vec_sims[r.id] = round(sim, 4)

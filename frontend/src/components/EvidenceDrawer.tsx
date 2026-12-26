@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import {
   AlertTriangle,
   Camera,
@@ -48,6 +49,15 @@ export function EvidenceDrawer({
   onSelectFrameId,
   onAckAlert,
 }: EvidenceDrawerProps) {
+  useEffect(() => {
+    if (!open) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const frameMap = new Map(allFrames.map((f) => [f.frame_id, f]));
@@ -75,7 +85,12 @@ export function EvidenceDrawer({
         onClick={onClose}
       />
 
-      <aside className="relative z-10 flex h-full w-full max-w-lg flex-col border-l border-slate-800 bg-[#0b1120] shadow-2xl">
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label={alert ? `Evidence for ${alert.title}` : `Evidence for frame ${primaryFrame?.frame_id || ""}`}
+        className="relative z-10 flex h-full w-full max-w-lg flex-col border-l border-slate-800 bg-[#0b1120] shadow-2xl"
+      >
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-slate-800 px-5 py-4">
           <div className="min-w-0">

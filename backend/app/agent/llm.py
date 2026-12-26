@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import time
 from typing import Any, Literal
@@ -33,10 +34,25 @@ WORD_NUMBERS = {
     "ten": 10,
 }
 
+logger = logging.getLogger(__name__)
+
 _NEGATED_RE = re.compile(
-    r"\b(?:no|zero|without|empty|unobstructed|clear of)\s+(?:[a-z]+\s+){0,2}(?:people|person|pedestrians?|vehicles?|cars?|trucks?|anomalies|objects?)\b",
+    r"\b(?:no|zero|without|clear of)\s+(?:[a-z0-9\-]+\s+){0,4}"
+    r"(?:people|person|pedestrians?|vehicles?|cars?|sedans?|trucks?|vans?|suvs?|ford\s+f-?150|f-?150|"
+    r"backpacks?|suitcases?|packages?|parcels?|bags?|anomalies|objects?)\b"
+    r"|\bempty\s+(?:[a-z0-9\-]+\s+){0,2}(?:driveway|gate|garage|perimeter|yard|lot|courtyard|area|zone)\b",
     re.IGNORECASE,
 )
+_EXIT_LEFT_RE = re.compile(r"\bleft\s+the\s+(?:property|driveway|gate|garage|premises|lot)\b")
+_WORD_RE_CACHE: dict[str, re.Pattern[str]] = {}
+
+
+def _has_word(text_lower: str, term: str) -> bool:
+    pat = _WORD_RE_CACHE.get(term)
+    if pat is None:
+        pat = re.compile(rf"\b{re.escape(term)}\b")
+        _WORD_RE_CACHE[term] = pat
+    return pat.search(text_lower) is not None
 
 
 def _strip_negations(text: str) -> str:
@@ -48,9 +64,13 @@ def _estimate_tokens(text: str) -> int:
 
 
 def _detect_activity(desc_lower: str) -> str:
-    if "dropout" in desc_lower or "signal" in desc_lower and "stale" in desc_lower or "delayed past" in desc_lower:
+    if (
+        "dropout" in desc_lower
+        or ("signal" in desc_lower and "stale" in desc_lower)
+        or "delayed past" in desc_lower
+    ):
         return "dropout"
-    if "return-to-home" in desc_lower or "returning" in desc_lower and "battery" in desc_lower:
+    if "return-to-home" in desc_lower or ("returning" in desc_lower and "battery" in desc_lower):
         return "returning_home"
     if "charging" in desc_lower or "recharge" in desc_lower or "landed on dock" in desc_lower:
         return "charging"
@@ -64,7 +84,13 @@ def _detect_activity(desc_lower: str) -> str:
         return "gathering"
     if "entering" in desc_lower or "entered" in desc_lower or "returned" in desc_lower:
         return "entering"
-    if "exited" in desc_lower or "leaving" in desc_lower or "departing" in desc_lower:
+    if (
+        "exited" in desc_lower
+        or "leaving" in desc_lower
+        or "departing" in desc_lower
+        or "departed" in desc_lower
+        or _EXIT_LEFT_RE.search(desc_lower)
+    ):
         return "exiting"
     if "parked" in desc_lower:
         return "parked"
@@ -108,8 +134,14 @@ def _build_summary_line(frame: FrameInput, objects: list[DetectedObject], zone: 
     zone_str = zone.replace("_", " ")
     if objects:
         lead = objects[0]
-        bits = [p for p in (lead.color, lead.make_model or lead.object_type) if p]
-        label = " ".join(bits).capitalize()
+        parts: list[str] = []
+        if lead.color:
+            parts.append(lead.color.title())
+        if lead.make_model:
+            parts.append(lead.make_model)
+        else:
+            parts.append(lead.object_type.replace("_", " ").title())
+        label = " ".join(parts)
         if lead.count > 1:
             label = f"{lead.count} {lead.object_type}s"
         return f"{label} ({activity.replace('_', ' ')}) at {zone_str}, {time_str}."
@@ -128,18 +160,20 @@ def fallback_extract_observation(frame: FrameInput) -> StructuredObservation:
     else:
         positive_text = _strip_negations(desc_lower)
         objects = []
-        # Vehicles
-        if "ford f150" in positive_text or "f-150" in positive_text or "f150" in positive_text:
+        # Vehicles (word-boundary matching prevents "carrying" -> "car", "canvas" -> "van")
+        if _has_word(positive_text, "ford f150") or _has_word(positive_text, "f-150") or _has_word(positive_text, "f150"):
             objects.append(
                 DetectedObject(
                     object_type="truck",
-                    color=_find_color_before(positive_text, "ford") or _find_color_before(positive_text, "f150"),
+                    color=_find_color_before(positive_text, "ford")
+                    or _find_color_before(positive_text, "f150")
+                    or _find_color_before(positive_text, "f-150"),
                     make_model="Ford F150",
                     count=1,
                     confidence=0.92,
                 )
             )
-        elif "truck" in positive_text:
+        elif _has_word(positive_text, "truck"):
             objects.append(
                 DetectedObject(
                     object_type="truck",
@@ -148,18 +182,18 @@ def fallback_extract_observation(frame: FrameInput) -> StructuredObservation:
                     confidence=0.85,
                 )
             )
-        elif "van" in positive_text:
+        elif _has_word(positive_text, "van"):
             objects.append(
                 DetectedObject(
                     object_type="van",
                     color=_find_color_before(positive_text, "van"),
                     count=1,
                     confidence=0.85,
-                    whitelisted="delivery" in positive_text,
+                    whitelisted=_has_word(positive_text, "delivery"),
                 )
             )
-        elif "sedan" in positive_text or "car" in positive_text:
-            kw = "sedan" if "sedan" in positive_text else "car"
+        elif _has_word(positive_text, "sedan") or _has_word(positive_text, "car"):
+            kw = "sedan" if _has_word(positive_text, "sedan") else "car"
             objects.append(
                 DetectedObject(
                     object_type="car",
@@ -170,7 +204,10 @@ def fallback_extract_observation(frame: FrameInput) -> StructuredObservation:
             )
 
         # People
-        if any(tok in positive_text for tok in ("people", "person", "gardener", "courier", "intruder", "crowd", "group of")):
+        if any(
+            _has_word(positive_text, tok)
+            for tok in ("people", "person", "gardener", "courier", "intruder", "crowd")
+        ) or "group of" in positive_text:
             count = 1
             for kw in ("people", "person"):
                 c = _parse_count_before(positive_text, kw)
@@ -181,13 +218,15 @@ def fallback_extract_observation(frame: FrameInput) -> StructuredObservation:
                     object_type="person",
                     count=count,
                     confidence=0.88,
-                    whitelisted=("gardener" in positive_text or "courier" in positive_text),
+                    whitelisted=(
+                        _has_word(positive_text, "gardener") or _has_word(positive_text, "courier")
+                    ),
                 )
             )
 
-        # Bags / packages
-        for bag_kw in ("backpack", "suitcase", "package", "bag"):
-            if bag_kw in positive_text:
+        # Bags / packages (word-boundary avoids "garbage" -> "bag")
+        for bag_kw in ("backpack", "suitcase", "package", "parcel", "bag"):
+            if _has_word(positive_text, bag_kw):
                 objects.append(
                     DetectedObject(
                         object_type=bag_kw,
@@ -259,6 +298,8 @@ class LLMClient:
         latency_ms = (time.perf_counter() - t0) * 1000.0
         raw_text = resp.text or "{}"
         parsed = json.loads(raw_text)
+        if not isinstance(parsed, dict):
+            raise ValueError(f"Expected JSON object from Gemini, got {type(parsed).__name__}")
         tokens = _estimate_tokens(prompt) + _estimate_tokens(raw_text)
         return parsed, latency_ms, tokens
 
@@ -296,7 +337,8 @@ class LLMClient:
                     extraction_source="cv_plus_llm" if frame.detected_objects_hint else "llm",
                 )
                 return obs, {"used_llm": True, "latency_ms": round(latency_ms, 2), "tokens": tokens}
-            except Exception:
+            except Exception as exc:
+                logger.warning("LLM observation extraction failed for %s: %s", frame.frame_id, exc)
                 if (mode_override or self.cfg.llm_mode) == "live":
                     raise
 
@@ -340,7 +382,8 @@ class LLMClient:
                 expl = str(parsed.get("explanation") or match.reason)
                 action = str(parsed.get("recommended_action") or match.recommended_action_default)
                 return expl, action, {"used_llm": True, "latency_ms": round(latency_ms, 2), "tokens": tokens}
-            except Exception:
+            except Exception as exc:
+                logger.warning("LLM alert enrichment failed for %s: %s", match.rule_id, exc)
                 if (mode_override or self.cfg.llm_mode) == "live":
                     raise
 
@@ -370,7 +413,8 @@ class LLMClient:
         try:
             parsed, _latency, _tokens = self._generate_json(prompt)
             return parsed
-        except Exception:
+        except Exception as exc:
+            logger.warning("LLM JSON generation failed; using fallback: %s", exc)
             return None
 
     def classify_pure_llm_alert(

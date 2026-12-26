@@ -23,6 +23,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -89,7 +90,9 @@ def _extract_with_ffmpeg(
         "5",
         pattern,
     ]
-    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise RuntimeError(f"ffmpeg failed (exit {proc.returncode}): {proc.stderr.strip()}")
 
     saved: list[tuple[float, Path]] = []
     for i, jpg in enumerate(sorted(out_dir.glob("av_*.jpg"))):
@@ -167,7 +170,8 @@ def _caption_with_gemini(image_path: Path, model_name: str, yolo_hint: list[Dete
             ],
             config=types.GenerateContentConfig(response_mime_type="application/json"),
         )
-        return json.loads(resp.text or "{}")
+        parsed = json.loads(resp.text or "{}")
+        return parsed if isinstance(parsed, dict) else None
     except Exception as exc:
         print(f"[warn] Gemini caption failed for {image_path.name}: {exc}")
         return None
@@ -189,24 +193,38 @@ def main() -> int:
     parser.add_argument("--skip-existing-json", action="store_true")
     args = parser.parse_args()
 
+    if args.interval_sec <= 0:
+        raise ValueError(f"--interval-sec must be > 0, got {args.interval_sec}")
+    if args.max_frames <= 0:
+        raise ValueError(f"--max-frames must be > 0, got {args.max_frames}")
     if not args.video.exists():
         raise FileNotFoundError(f"Video not found: {args.video}")
 
+    # Extract into a staging directory so existing keyframes aren't wiped on failure
     args.out_frames.mkdir(parents=True, exist_ok=True)
-    for old in args.out_frames.glob("av_*.jpg"):
-        old.unlink()
-
-    try:
-        import cv2  # noqa: F401
-        print("[info] Extracting keyframes with OpenCV...")
-        extracted = _extract_with_cv2(
-            args.video, args.out_frames, args.interval_sec, args.max_frames, args.max_width
-        )
-    except ImportError:
-        print("[info] OpenCV not installed; extracting keyframes with ffmpeg...")
-        extracted = _extract_with_ffmpeg(
-            args.video, args.out_frames, args.interval_sec, args.max_frames, args.max_width
-        )
+    with tempfile.TemporaryDirectory() as staging_str:
+        staging_dir = Path(staging_str)
+        try:
+            import cv2  # noqa: F401
+            print("[info] Extracting keyframes with OpenCV...")
+            staged = _extract_with_cv2(
+                args.video, staging_dir, args.interval_sec, args.max_frames, args.max_width
+            )
+        except ImportError:
+            print("[info] OpenCV not installed; extracting keyframes with ffmpeg...")
+            staged = _extract_with_ffmpeg(
+                args.video, staging_dir, args.interval_sec, args.max_frames, args.max_width
+            )
+        if not staged:
+            raise RuntimeError(f"No keyframes extracted from {args.video}")
+        if not (args.skip_existing_json and args.out_json.exists()):
+            for old in args.out_frames.glob("av_*.jpg"):
+                old.unlink()
+        extracted: list[tuple[float, Path]] = []
+        for video_sec, tmp_jpg in staged:
+            dest = args.out_frames / tmp_jpg.name
+            shutil.copy2(tmp_jpg, dest)
+            extracted.append((video_sec, dest))
 
     print(f"[info] Extracted {len(extracted)} keyframes into {args.out_frames}")
 
@@ -233,15 +251,21 @@ def main() -> int:
         if vlm and vlm.get("description"):
             description = vlm["description"]
             zone_hint = vlm.get("zone_hint", "perimeter_fence")
-            objs = yolo_objs or [
-                DetectedObject(
-                    object_type=o.get("object_type", "object"),
-                    color=o.get("color"),
-                    count=max(1, int(o.get("count", 1))),
-                    confidence=0.85,
-                )
-                for o in vlm.get("objects", [])
-            ]
+            raw_objs = vlm.get("objects")
+            objs = yolo_objs or (
+                [
+                    DetectedObject(
+                        object_type=str(o.get("object_type", "object")),
+                        color=o.get("color"),
+                        count=max(1, int(o.get("count", 1))),
+                        confidence=0.85,
+                    )
+                    for o in raw_objs
+                    if isinstance(o, dict)
+                ]
+                if isinstance(raw_objs, list)
+                else []
+            )
         else:
             description = f"Aerial drone keyframe captured at t={video_sec:.1f}s from {args.video.name}."
             zone_hint = "perimeter_fence"
@@ -280,7 +304,7 @@ def main() -> int:
         "frames": frame_entries,
     }
 
-    if not args.skip_existing_json:
+    if not (args.skip_existing_json and args.out_json.exists()):
         args.out_json.parent.mkdir(parents=True, exist_ok=True)
         args.out_json.write_text(json.dumps(payload, indent=2), encoding="utf-8")
         print(f"[info] Wrote {args.out_json} ({len(frame_entries)} frames)")

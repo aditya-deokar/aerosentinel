@@ -24,9 +24,16 @@ class ReplayController:
         self.pipeline = pipeline
         self.ws_manager = ws_manager
         self.frames_by_session = frames_by_session
-        self._lock = asyncio.Lock()
-        self._task: asyncio.Task[None] | None = None
+        self._locks: dict[str, asyncio.Lock] = {}
+        self._tasks: dict[str, asyncio.Task[None]] = {}
         self._state: dict[str, dict[str, Any]] = {}
+
+    def _get_lock(self, session_id: str) -> asyncio.Lock:
+        lock = self._locks.get(session_id)
+        if lock is None:
+            lock = asyncio.Lock()
+            self._locks[session_id] = lock
+        return lock
 
     def get_state(self, session_id: str) -> dict[str, Any]:
         total = len(self.frames_by_session[session_id][1]) if session_id in self.frames_by_session else 0
@@ -39,8 +46,8 @@ class ReplayController:
         }
         return self._state.get(session_id, default)
 
-    async def _reset_unlocked(self, session_id: str) -> dict[str, Any]:
-        await self._cancel_task()
+    async def _reset_unlocked(self, session_id: str, speed: int | None = None) -> dict[str, Any]:
+        await self._cancel_task(session_id)
         meta, frames, telemetry = self.frames_by_session[session_id]
         self.pipeline.db.reset_session(session_id)
         self.pipeline.alert_manager.reset(session_id)
@@ -61,47 +68,57 @@ class ReplayController:
             "status": "paused",
             "index": 0,
             "total": len(frames),
-            "speed": self.get_state(session_id).get("speed", 2),
+            "speed": speed if speed is not None else self.get_state(session_id).get("speed", 2),
         }
         self._state[session_id] = state
         await self.ws_manager.broadcast_json("replay_state", state)
         return state
 
-    async def _cancel_task(self) -> None:
-        if self._task is not None and not self._task.done():
-            self._task.cancel()
+    async def _cancel_task(self, session_id: str) -> None:
+        task = self._tasks.pop(session_id, None)
+        if task is not None and not task.done():
+            task.cancel()
             try:
-                await self._task
+                await task
             except asyncio.CancelledError:
                 pass
-        self._task = None
+
+    async def _finalize_session(self, session_id: str) -> None:
+        state = self._state[session_id]
+        meta, frames, _telemetry = self.frames_by_session[session_id]
+        state["status"] = "completed"
+        summary = await asyncio.to_thread(
+            generate_session_summary,
+            self.pipeline.db,
+            session_id,
+            llm_client=self.pipeline.llm,
+            persist=False,
+        )
+        self.pipeline.db.upsert_session(
+            SessionRecord(
+                id=session_id,
+                name=meta["name"],
+                mode=meta.get("mode", "simulated"),
+                started_at=frames[0].timestamp if frames else None,
+                ended_at=frames[-1].timestamp if frames else None,
+                summary_one_sentence=summary.one_sentence_summary,
+                briefing_bullets=summary.briefing_bullets,
+                status="ready",
+            )
+        )
+        await self.ws_manager.broadcast_json("replay_state", state)
 
     async def _process_next_frame(self, session_id: str) -> bool:
         state = self._state[session_id]
-        meta, frames, telemetry = self.frames_by_session[session_id]
+        _meta, frames, telemetry = self.frames_by_session[session_id]
         idx = state["index"]
         if idx >= len(frames):
-            state["status"] = "completed"
-            summary = generate_session_summary(
-                self.pipeline.db, session_id, llm_client=self.pipeline.llm
-            )
-            self.pipeline.db.upsert_session(
-                SessionRecord(
-                    id=session_id,
-                    name=meta["name"],
-                    mode=meta.get("mode", "simulated"),
-                    started_at=frames[0].timestamp if frames else None,
-                    ended_at=frames[-1].timestamp if frames else None,
-                    summary_one_sentence=summary.one_sentence_summary,
-                    briefing_bullets=summary.briefing_bullets,
-                    status="ready",
-                )
-            )
-            await self.ws_manager.broadcast_json("replay_state", state)
+            await self._finalize_session(session_id)
             return False
 
         frame = frames[idx]
-        result = self.pipeline.process_frame(
+        result = await asyncio.to_thread(
+            self.pipeline.process_frame,
             frame,
             telemetry,
             session_id=session_id,
@@ -131,32 +148,17 @@ class ReplayController:
             await self.ws_manager.broadcast_json(evt, alert.model_dump(mode="json"))
 
         if state["index"] >= len(frames):
-            state["status"] = "completed"
-            summary = generate_session_summary(
-                self.pipeline.db, session_id, llm_client=self.pipeline.llm
-            )
-            self.pipeline.db.upsert_session(
-                SessionRecord(
-                    id=session_id,
-                    name=meta["name"],
-                    mode=meta.get("mode", "simulated"),
-                    started_at=frames[0].timestamp if frames else None,
-                    ended_at=frames[-1].timestamp if frames else None,
-                    summary_one_sentence=summary.one_sentence_summary,
-                    briefing_bullets=summary.briefing_bullets,
-                    status="ready",
-                )
-            )
-            await self.ws_manager.broadcast_json("replay_state", state)
+            await self._finalize_session(session_id)
             return False
 
         await self.ws_manager.broadcast_json("replay_state", state)
         return True
 
     async def _run_loop(self, session_id: str) -> None:
+        lock = self._get_lock(session_id)
         try:
             while True:
-                async with self._lock:
+                async with lock:
                     state = self._state.get(session_id)
                     if not state or state["status"] != "running":
                         break
@@ -176,11 +178,10 @@ class ReplayController:
             raise KeyError(f"Replay source not found for session '{session_id}'")
 
         clamped_speed = max(1, min(5, int(speed)))
-        async with self._lock:
+        lock = self._get_lock(session_id)
+        async with lock:
             if action == "reset":
-                state = await self._reset_unlocked(session_id)
-                state["speed"] = clamped_speed
-                return state
+                return await self._reset_unlocked(session_id, speed=clamped_speed)
 
             if session_id not in self._state:
                 _, frames, _ = self.frames_by_session[session_id]
@@ -197,14 +198,14 @@ class ReplayController:
 
             if action == "pause":
                 state["status"] = "paused"
-                await self._cancel_task()
+                await self._cancel_task(session_id)
                 await self.ws_manager.broadcast_json("replay_state", state)
                 return state
 
             if action == "step":
-                await self._cancel_task()
+                await self._cancel_task(session_id)
                 if state["status"] == "completed" or state["index"] >= state["total"]:
-                    await self._reset_unlocked(session_id)
+                    await self._reset_unlocked(session_id, speed=clamped_speed)
                     state = self._state[session_id]
                 state["status"] = "paused"
                 await self._process_next_frame(session_id)
@@ -212,13 +213,12 @@ class ReplayController:
 
             if action == "start":
                 if state["status"] == "completed" or state["index"] >= state["total"]:
-                    await self._reset_unlocked(session_id)
+                    await self._reset_unlocked(session_id, speed=clamped_speed)
                     state = self._state[session_id]
-                    state["speed"] = clamped_speed
                 state["status"] = "running"
                 await self.ws_manager.broadcast_json("replay_state", state)
-                await self._cancel_task()
-                self._task = asyncio.create_task(self._run_loop(session_id))
+                await self._cancel_task(session_id)
+                self._tasks[session_id] = asyncio.create_task(self._run_loop(session_id))
                 return state
 
         raise ValueError(f"Unsupported replay action: {action}")

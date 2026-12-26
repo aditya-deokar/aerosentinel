@@ -12,10 +12,13 @@ PERSON_REUSE_WINDOW_SEC = 10 * 60    # 10 minutes same zone -> continuous track
 BAG_REUSE_WINDOW_SEC = 20 * 60       # 20 minutes same zone -> same unattended item
 
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
+_MODEL_HYPHEN_RE = re.compile(r"(?<=[a-z])-(?=\d)")
 
 
 def _slug(value: str) -> str:
-    return _SLUG_RE.sub("_", value.strip().lower()).strip("_")
+    # Normalize "Ford F-150" and "Ford F150" to the same canonical key
+    normalized = _MODEL_HYPHEN_RE.sub("", value.strip().lower())
+    return _SLUG_RE.sub("_", normalized).strip("_")
 
 
 def _build_display_name(obj: DetectedObject) -> str:
@@ -173,6 +176,19 @@ def update_session_entities(
                 timestamps.append(ts)
                 if obj.foot_point_norm is not None:
                     positions.append(obj.foot_point_norm)
+                # Keep chronological order if an out-of-order frame arrives
+                if len(timestamps) >= 2 and ts < existing.last_seen:
+                    if len(positions) == len(timestamps):
+                        ordered = sorted(
+                            zip(timestamps, frame_ids, positions), key=lambda item: item[0]
+                        )
+                        timestamps = [t for t, _f, _p in ordered]
+                        frame_ids = [f for _t, f, _p in ordered]
+                        positions = [p for _t, _f, p in ordered]
+                    else:
+                        ordered_tf = sorted(zip(timestamps, frame_ids), key=lambda item: item[0])
+                        timestamps = [t for t, _f in ordered_tf]
+                        frame_ids = [f for _t, f in ordered_tf]
 
             updated = existing.model_copy(
                 update={

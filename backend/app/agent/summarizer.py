@@ -4,6 +4,7 @@ import json
 from typing import Any, Literal
 
 from app.agent.llm import LLMClient
+from app.config import settings
 from app.db import Database
 from app.schemas import SessionSummary
 
@@ -138,7 +139,7 @@ def _fallback_summary(digest: dict[str, Any]) -> SessionSummary:
             parts.append(
                 f"{crit} critical after-hours/restricted alerts fired at {' and '.join(crit_zones)}"
             )
-        if min_bat is not None and min_bat < 20.0:
+        if min_bat is not None and min_bat < settings.low_battery_threshold_pct:
             parts.append(f"battery dropped to {min_bat:.0f}% triggering RTH")
         if not parts:
             parts.append(f"{total_alerts} security alerts were logged")
@@ -204,7 +205,12 @@ def generate_session_summary(
 
     if parsed and parsed.get("one_sentence_summary"):
         one = str(parsed["one_sentence_summary"]).strip()
-        bullets = [str(b).strip() for b in parsed.get("briefing_bullets", []) if str(b).strip()][:3]
+        raw_bullets = parsed.get("briefing_bullets")
+        bullets = (
+            [str(b).strip() for b in raw_bullets if str(b).strip()][:3]
+            if isinstance(raw_bullets, list)
+            else []
+        )
         if len(bullets) < 3:
             bullets = _fallback_summary(digest).briefing_bullets
         summary = SessionSummary(

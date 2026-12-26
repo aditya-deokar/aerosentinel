@@ -7,12 +7,13 @@ import type { IndexedFrame, SearchHit, SearchMode, ZoneDef } from "@/lib/types";
 
 interface FrameExplorerProps {
   sessionId: string;
+  sessionMode?: "simulated" | "aerial_video";
   zones: ZoneDef[];
   initialZone?: string;
   onSelectFrame: (frame: IndexedFrame) => void;
 }
 
-const SAMPLE_QUERIES = [
+const SIM_SAMPLE_QUERIES = [
   "pickup truck visits",
   "suspicious intruder at night",
   "unattended bag",
@@ -20,12 +21,23 @@ const SAMPLE_QUERIES = [
   "signal dropout",
 ];
 
+const AERIAL_SAMPLE_QUERIES = [
+  "dark sedan",
+  "white sedan",
+  "perimeter fence",
+  "creek",
+  "clear walkway",
+];
+
 export function FrameExplorer({
   sessionId,
+  sessionMode = "simulated",
   zones,
   initialZone = "",
   onSelectFrame,
 }: FrameExplorerProps) {
+  const sampleQueries =
+    sessionMode === "aerial_video" ? AERIAL_SAMPLE_QUERIES : SIM_SAMPLE_QUERIES;
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<SearchMode>("hybrid");
   const [zone, setZone] = useState(initialZone);
@@ -33,6 +45,7 @@ export function FrameExplorer({
   const [alertsOnly, setAlertsOnly] = useState(false);
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setZone(initialZone);
@@ -42,6 +55,7 @@ export function FrameExplorer({
     let cancelled = false;
     const run = async () => {
       setLoading(true);
+      setError(null);
       try {
         const res = await api.searchFrames(sessionId, {
           q: query.trim() || undefined,
@@ -52,8 +66,11 @@ export function FrameExplorer({
           top_k: 50,
         });
         if (!cancelled) setHits(res.results);
-      } catch {
-        if (!cancelled) setHits([]);
+      } catch (err) {
+        if (!cancelled) {
+          setHits([]);
+          setError(err instanceof Error ? err.message : "Search failed");
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -72,6 +89,9 @@ export function FrameExplorer({
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
+              id="explorer-search-input"
+              name="frameQuery"
+              aria-label="Search indexed frames"
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -99,6 +119,9 @@ export function FrameExplorer({
             </div>
 
             <select
+              id="explorer-zone-select"
+              name="explorerZone"
+              aria-label="Filter frames by zone"
               value={zone}
               onChange={(e) => setZone(e.target.value)}
               className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200"
@@ -112,6 +135,9 @@ export function FrameExplorer({
             </select>
 
             <select
+              id="explorer-object-select"
+              name="explorerObjectType"
+              aria-label="Filter frames by object type"
               value={objectType}
               onChange={(e) => setObjectType(e.target.value)}
               className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200"
@@ -126,6 +152,8 @@ export function FrameExplorer({
 
             <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-300">
               <input
+                id="explorer-alerts-only"
+                name="alertsOnly"
                 type="checkbox"
                 checked={alertsOnly}
                 onChange={(e) => setAlertsOnly(e.target.checked)}
@@ -139,7 +167,7 @@ export function FrameExplorer({
         {/* Quick query chips */}
         <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
           <span className="text-slate-500">Try:</span>
-          {SAMPLE_QUERIES.map((sq) => (
+          {sampleQueries.map((sq) => (
             <button
               key={sq}
               onClick={() => setQuery(sq)}
@@ -155,9 +183,15 @@ export function FrameExplorer({
       </div>
 
       {/* Results Grid */}
-      {hits.length === 0 && !loading ? (
+      {error && !loading ? (
+        <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 py-10 text-center text-sm text-rose-200">
+          Could not load search results: {error}
+        </div>
+      ) : hits.length === 0 && !loading ? (
         <div className="rounded-xl border border-dashed border-slate-800 py-14 text-center text-sm text-slate-400">
-          No indexed frames match those filters.
+          {!query.trim() && !zone && !objectType && !alertsOnly
+            ? "No frames indexed yet — click Replay or Inject Emergency in the Command Center to populate this session."
+            : "No indexed frames match those filters."}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -179,6 +213,9 @@ export function FrameExplorer({
                     />
                     <span className="absolute left-2 top-2 rounded bg-slate-950/85 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-cyan-300">
                       {f.frame_id}
+                    </span>
+                    <span className="absolute right-2 top-2 rounded bg-slate-950/85 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 tabular-nums">
+                      {timeStr}
                     </span>
                   </div>
                 ) : (

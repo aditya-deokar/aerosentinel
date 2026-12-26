@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   BatteryWarning,
   ChevronDown,
@@ -17,6 +17,7 @@ import type { InjectKind, ReplayState } from "@/lib/types";
 
 interface LiveReplayBarProps {
   replayState: ReplayState;
+  frameCount: number;
   onReplay: (action: "start" | "pause" | "step" | "reset", speed: number) => void;
   onInject: (kind: InjectKind) => void;
   busy: boolean;
@@ -61,6 +62,7 @@ const INJECT_OPTIONS: {
 
 export function LiveReplayBar({
   replayState,
+  frameCount,
   onReplay,
   onInject,
   busy,
@@ -68,6 +70,16 @@ export function LiveReplayBar({
   const [speed, setSpeed] = useState(replayState.speed || 2);
   const [menuOpen, setMenuOpen] = useState(false);
   const isRunning = replayState.status === "running";
+  const injectedCount =
+    replayState.status !== "running" && frameCount > replayState.total
+      ? frameCount - replayState.total
+      : 0;
+
+  useEffect(() => {
+    if (replayState.speed) {
+      setSpeed(replayState.speed);
+    }
+  }, [replayState.session_id, replayState.speed]);
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800/80 bg-slate-900/75 px-3 py-2.5">
@@ -101,6 +113,8 @@ export function LiveReplayBar({
         </button>
 
         <select
+          id="replay-speed-select"
+          name="replaySpeed"
           value={speed}
           onChange={(e) => setSpeed(Number(e.target.value))}
           aria-label="Replay speed"
@@ -114,6 +128,7 @@ export function LiveReplayBar({
 
         <span className="ml-2 font-mono text-xs text-slate-400 tabular-nums">
           {replayState.index}/{replayState.total} frames
+          {injectedCount > 0 ? ` (+${injectedCount} injected)` : ""}
         </span>
       </div>
 

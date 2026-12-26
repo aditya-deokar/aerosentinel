@@ -19,7 +19,7 @@ export default function RootLayout({
         {children}
         <Toaster
           theme="dark"
-          position="top-right"
+          position="bottom-right"
           richColors
           toastOptions={{
             className: "border border-slate-700/80 bg-slate-900 text-slate-100",
