@@ -145,3 +145,13 @@
   - Built 5 cohesive tabs (`Command Center`, `Activity Log`, `Frame Explorer` with live `Hybrid RRF / Keyword / Vector` switcher, `Analytics` with Recharts + Phase 09 measured KPI card, and `Ask Sentinel` with clickable `[Frame Fxx]` citations) plus a shared `EvidenceDrawer`, live WebSocket auto-reconnect + Sonner toasts, `+ Inject Emergency` menu, and gentle *"Waking AeroSentinel backend..."* cold-start state.
 - **Security catch during build:** `npm install` flagged `next@15.2.4` with critical vulnerability `CVE-2025-66478` (which blocks Vercel deploys). Upgraded immediately to patched `next@15.5.31` and re-verified clean `npm run build`.
 - **Verification:** `next build` compiled cleanly in `12.7s` with zero TypeScript or build errors (`Route / 128 kB`, `First Load JS 240 kB`). All 12 real aerial JPEG frames preserved under `frontend/public/aerial_frames/`.
+
+---
+
+## Entry #13 — Phase 12: Deployment Configs, WSS Safety & Smoke-Test Checklist
+- **Timestamp:** 2026-12-27 00:42 IST
+- **What was built:**
+  - Lightweight `backend/Dockerfile` (`python:3.11-slim`, binds `${PORT:-8000}`, excludes PyTorch/OpenCV), `backend/.dockerignore`, and `backend/render.yaml` one-click blueprint (`/api/health` health check).
+  - `frontend/vercel.json` and defensive `ws://` → `wss://` auto-upgrade inside `frontend/src/lib/ws.ts` to prevent mixed-content blocking on HTTPS Vercel deploys.
+  - `docs/DEPLOYMENT.md` with exact Render/Railway + Vercel setup steps and full 12-item incognito smoke-test checklist.
+- **Verification:** Zero tracked `.env` secrets in git, `pytest` green from `backend/`, and `next build` compiled cleanly in `4.6s`.

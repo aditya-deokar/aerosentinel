@@ -15,7 +15,11 @@ export function useLiveSocket(onMessage: (msg: LiveEventMessage) => void) {
   cbRef.current = onMessage;
 
   useEffect(() => {
-    const rawUrl = process.env.NEXT_PUBLIC_WS_URL || DEFAULT_WS_URL;
+    let rawUrl = (process.env.NEXT_PUBLIC_WS_URL || DEFAULT_WS_URL).trim();
+    // Prevent mixed-content blocking when served over HTTPS on Vercel
+    if (typeof window !== "undefined" && window.location.protocol === "https:" && rawUrl.startsWith("ws://")) {
+      rawUrl = rawUrl.replace(/^ws:\/\//, "wss://");
+    }
     let ws: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let pingTimer: ReturnType<typeof setInterval> | null = null;

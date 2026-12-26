@@ -1,0 +1,15 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+tests/
+scripts/
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.*
+requirements-cv.txt
+*.pt
+*.mp4
