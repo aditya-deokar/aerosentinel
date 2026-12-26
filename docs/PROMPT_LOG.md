@@ -104,3 +104,13 @@
   - Added strict citation validation (`extract_valid_citations`) intersecting regex-parsed frame IDs against actually retrieved evidence so the UI never displays fabricated `[Frame Fxx]` badges.
   - **Small quality catch during verification:** For `"What objects were in the video?"`, the initial fallback cited `F01–F03` (empty sky frames!). Filtered example citations to frames with `len(objects) > 0`.
 - **Verification:** Both `demo-24h` and `aerial-sample-1` produce crisp 1-sentence summaries + 3 operational bullets; all 6 golden Q&A questions passed including honest refusal on `"red helicopter"` (`cited_frame_ids=[]`).
+
+---
+
+## Entry #09 — Phase 08: FastAPI REST, WebSocket Live Stream & Replay Controller
+- **Timestamp:** 2026-12-27 00:31 IST
+- **Thinking before prompting:**
+  - Wrapped app construction in `create_app(database, cfg, auto_seed)` so Phase 10 `TestClient` tests can spin up isolated temp DBs cleanly without global state leakage.
+  - Pre-seeded both `demo-24h` (30 frames, 10 deduplicated alerts) and `aerial-sample-1` (12 real keyframes from `sample-1.mp4`) idempotently on lifespan boot in `< 2s` using deterministic fallback — guarantees free cloud restarts never land reviewers on an empty screen!
+  - Added `POST /api/sessions/{id}/inject` with monotonic `seq_offset` (`INJ01A–C`, `INJ02A–C`) and live `/ws/live` event broadcasting.
+- **Verification:** Verified `/api/health`, `/api/zones`, `/api/sessions`, `/summary`, `/frames?q=truck&mode=hybrid`, `/frames/F25`, `/analytics`, `/ask`, `/ack`, `/inject` (`midnight_intruder`), `/replay` (`step`), `404`/`422` validation, and `/ws/live` WebSocket handshake.
