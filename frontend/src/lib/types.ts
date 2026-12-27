@@ -33,11 +33,14 @@ export interface TelemetryPacket {
 
 export interface DetectedObject {
   object_type: string;
+  subtype?: string | null;
   color?: string | null;
   make_model?: string | null;
   count: number;
   confidence: number;
+  attribute_confidence?: number | null;
   track_key?: string | null;
+  bbox_norm?: [number, number, number, number] | null;
   foot_point_norm?: [number, number] | null;
   whitelisted: boolean;
 }
@@ -82,6 +85,74 @@ export interface EntityRecord {
   zones_visited: string[];
   frame_ids: string[];
   whitelisted: boolean;
+  track_status?: "active" | "closed";
+  is_temporary_id?: boolean;
+}
+
+export interface EventRecord {
+  event_id: string;
+  session_id: string;
+  event_type: string;
+  title: string;
+  summary: string;
+  zone: string;
+  zones_visited: string[];
+  entity_id?: string | null;
+  track_status: "active" | "closed";
+  started_at: string;
+  ended_at: string;
+  duration_sec: number;
+  frame_ids: string[];
+  severity_hint?: Severity | null;
+  is_anomalous: boolean;
+  pattern_note?: string | null;
+  metadata?: Record<string, unknown>;
+}
+
+export interface DecisionTrace {
+  perception?: {
+    source?: string;
+    frame_id?: string;
+    object_count?: number;
+    has_image_input?: boolean;
+    summary_line?: string;
+  };
+  temporal?: {
+    entity_id?: string | null;
+    entity_key?: string;
+    visit_count?: number | null;
+    dwell_sec?: number;
+    path_linearity?: number | null;
+    event_id?: string | null;
+    pattern_note?: string | null;
+  };
+  policy?: {
+    rule_id?: string;
+    severity?: string;
+    after_hours?: boolean;
+    in_restricted_zone?: boolean;
+    thresholds?: Record<string, unknown>;
+  };
+  action?: {
+    route?: string;
+    llm_enriched?: boolean;
+    dedup_merged?: boolean;
+    frame_count?: number;
+    escalated?: boolean;
+  };
+}
+
+export interface PolicyItem {
+  rule_id: string;
+  name: string;
+  severity: string;
+  threshold: string;
+}
+
+export interface PoliciesResponse {
+  policies: PolicyItem[];
+  cooldown_seconds: number;
+  after_hours_window: string;
 }
 
 export interface AlertRecord {
@@ -96,7 +167,9 @@ export interface AlertRecord {
   recommended_action: string;
   evidence_frame_ids: string[];
   entity_id?: string | null;
+  event_id?: string | null;
   telemetry_snapshot?: Record<string, unknown> | null;
+  decision_trace?: DecisionTrace | null;
   timestamp: string;
   acknowledged: boolean;
 }
@@ -122,6 +195,7 @@ export interface SessionInfo {
   alert_count: number;
   critical_alert_count: number;
   entity_count: number;
+  event_count?: number;
   replay_state: ReplayState;
 }
 

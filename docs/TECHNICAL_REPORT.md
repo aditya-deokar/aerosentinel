@@ -1,109 +1,105 @@
 # AeroSentinel — Technical Report
 ### FlytBase Hiring Assignment: Agentic AI Engineer
 
-> **One-line pitch:** An always-on AI Drone Security Analyst that fuses telemetry and video frames into cross-frame entity memory, deterministic evidence-backed alerts, hybrid frame search, executive summaries, and cited Q&A.
+> **One-line pitch:** An always-on AI Drone Security Analyst separating **Perception (Computer Vision)**, **Temporal Reasoning (3-tier memory & event lifecycles)**, and **Agentic Reasoning (conditional LangGraph policy evaluation, auditable decision trace, and cited Q&A)**.
 
 | Submission Link | URL *(replace before uploading PDF/Google Doc)* |
 |---|---|
 | **Live Deployed App** | `https://<your-vercel-app>.vercel.app` |
-| **Video Walkthrough (6:45, voiceover)** | `https://<your-loom-or-youtube-link>` |
+| **Video Walkthrough (6:40, voiceover)** | `https://<your-loom-or-youtube-link>` |
 | **Report (PDF / Google Doc)** | *This document (Anyone with the link can view)* |
 
-**At a glance:** 30-frame 24h patrol + 12 real aerial keyframes (`sample-1.mp4`) · 5-node LangGraph pipeline · 7 deterministic security rules · **`100%` trigger F1** · **`0.944` Hybrid RRF MRR** · **`90.7%` context compression (`5/5` facts preserved)** · **`27/27` automated `pytest` checks passing**.
+**At a glance:** 30-frame 24h patrol (`9` alerts, `12` events) + 12-frame warehouse patrol (`AV01–AV12`, `779.8 KB`, `6` alerts, `8` events) · Conditional 3-layer LangGraph graph · 7 deterministic policies (`GET /api/policies`) · **`100.0%` trigger F1** · **`0.944` Hybrid RRF MRR** · **`91.2%` context compression (`5/5` facts)** · **`39/39` `pytest` passing** · Next.js `16.5.3` / React `19.3.1` / LangGraph `1.3.6` (`0` npm vulns).
 
 ---
 
 ## 1. Feature Specification
 
 ### Problem
-A docked autonomous drone monitors a fixed property throughout the day, streaming continuous video frames and flight telemetry. Property owners cannot watch hours of raw footage manually, and naive single-frame detectors produce noisy alarms with zero memory of prior visits.
+A docked autonomous drone monitors a fixed property continuously, producing video frames and flight telemetry. Property owners cannot watch hours of raw footage manually, and naive single-frame detectors have amnesia — producing duplicate alarms, missing repeat vehicles, and confusing straight-line transit with loitering.
 
 ### Value to the Property Owner
-AeroSentinel turns raw patrol streams into:
-1. **Immediate situational clarity:** A one-sentence patrol briefing and structured activity log.
-2. **High-signal alerting:** Real-time alerts for genuine security and drone-health risks — each linked to supporting frame proof, telemetry context, and a recommended action.
-3. **Instant investigation:** Searchable frame-by-frame memory and conversational Q&A grounded strictly in recorded evidence.
+1. **Immediate situational clarity:** One-sentence shift briefing, toggleable bounding-box + ground-plane detection overlays, and aggregated **`Events`** lifecycle log (`Frames` audit toggle).
+2. **High-signal alerting:** Real-time alerts backed by merged frame proof, telemetry snapshots, read-only **`Policies`** inspection, and a 4-layer **`Analysis Trace`**.
+3. **Instant investigation:** Hybrid keyword + semantic frame search and 6-tool Q&A grounded strictly in recorded DB evidence.
 
 ### Three Core Requirements
-- **R1 — Multi-Modal Ingestion & Contextual Logging:** Fuse video frames with telemetry (`lat`, `lon`, `altitude_m`, `speed_ms`, `heading_deg`, `battery_pct`, `flight_status`, `dock_status`), resolve property zones, handle dropped/stale telemetry gracefully, and extract structured observations.
-- **R2 — Cross-Frame Memory & Evidence-Backed Hybrid Alerting:** Track entities across a 24-hour session (repeat vehicles, dwell time, path linearity), trigger alerts via deterministic rules with event-time cooldown deduplication, and enrich alerts with AI explanations and recommended actions.
-- **R3 — Searchable Frame Index, Summary & Cited Q&A:** Support time/zone/object/alert filters + hybrid keyword (FTS5) and vector search (RRF), produce a 1-sentence executive summary + 3-bullet briefing, and answer follow-up questions with validated `[Frame Fxx]` citations.
+- **R1 — Multi-Modal Perception & Fusion:** Validate structured detections (`object_type`, `subtype`, `color`, `make_model`, `confidence`, `attribute_confidence`, `bbox_norm`, `foot_point_norm`), pass real JPEG bytes (`Part.from_bytes`) to Gemini Vision when configured (with path-traversal protection), join nearest telemetry, handle dropped/stale packets (`> 5.0s`), and resolve geofence zones.
+- **R2 — 3-Tier Memory, Conditional Routing & Evidence-Backed Alerting:** Persist **`Frame → Event → Session`** memory (durable `events` table with durations, zone transitions, `is_anomalous`, `pattern_note`), track temporary continuity IDs (`is_temporary_id: true`), route quiet frames straight to `persist_only` and matches to `enrich_and_alert`, evaluate 7 deterministic policies with DB-hydrated event-time cooldowns, and attach a structured **`decision_trace`**.
+- **R3 — Searchable Frame Index, Summary & Cited Q&A:** Support time/zone/exact-object/alert filters + hybrid `FTS5` (`AND`-before-`OR`) & vector search (`RRF k=60`), produce a 1-sentence summary + 3-bullet briefing, and answer questions across **6 read-only tools** (`get_session_stats`, `get_entity_history`, `list_alerts`, `get_event_history`, `get_zone_details`, `search_frames`) with validated `[Frame]` citations.
 
 ---
 
-## 2. Approach & System Architecture
+## 2. Approach & 3-Layer System Architecture
 
 ```mermaid
 flowchart TB
     subgraph Inputs["1. Dual Input Seam"]
-        A1["Mode A: 24h Patrol Simulator<br/>(30 frames + telemetry + ground truth)"]
-        A2["Mode B: Real Aerial Video<br/>(sample-1.mp4 → 12 keyframes, 545.9 KB)"]
+        A1["Mode A: 24h Patrol Simulator (demo-24h, 30 frames + ground truth)"]
+        A2["Mode B: Warehouse Aerial Patrol (AV01-AV12, 779.8 KB + bbox_norm)"]
     end
 
-    subgraph Pipeline["2. FastAPI + 5-Node LangGraph Pipeline"]
-        N1["1. Observe Node<br/>Gemini Flash JSON + negation-safe fallback"]
-        N2["2. Fuse Node<br/>Nearest-ts telemetry join, zone & polygon test"]
-        N3["3. Memory Node<br/>Entity resolution, visits, dwell & linearity"]
-        N4["4. Security Analyst<br/>7 Deterministic Rules + Selective LLM Enrich"]
-        N5["5. Persist & Alert<br/>FTS5 + Vector Index, Dedup, WebSocket"]
+    subgraph Pipeline["2. FastAPI + Conditional 3-Layer LangGraph Pipeline"]
+        N1["Node 1: observe (CV / VLM w/ JPEG bytes + Pydantic fallback)"]
+        N2["Node 2: fuse (Nearest-ts telemetry join + ray-cast geofence)"]
+        N3["Node 3: memory_and_events (Track IDs + Event lifecycle + patterns)"]
+        N4["Node 4: evaluate_policy (7 pure rules -> conditional route)"]
+        N5A["Node 5a: enrich_and_alert (Selective LLM + Trace + Dedup + WS)"]
+        N5B["Node 5b: persist_only (Index frame + FTS5 + vector, 0 enrich calls)"]
     end
 
-    subgraph Storage["3. Hybrid Storage Layer"]
-        C1[("SQLite WAL (Postgres-ready)<br/>sessions, telemetry, frames, entities, alerts")]
-        C2[("Hybrid Search Index<br/>FTS5 + Embeddings (RRF k=60)")]
+    subgraph Storage["3. 3-Tier Storage Layer (SQLite WAL, Postgres-ready)"]
+        C1[("sessions, telemetry_packets, frames, entities, events, alerts")]
+        C2[("Hybrid Search Index: FTS5 BM25 + Vectors (RRF k=60)")]
     end
 
-    subgraph UI["4. Next.js Command Center (Vercel)"]
-        D1["2D SVG Tactical Map + Replay / Inject"]
-        D2["Alerts Queue + Shared Evidence Drawer"]
-        D3["Activity Log + Frame Explorer"]
-        D4["Recharts Analytics + Ask Sentinel Chat"]
+    subgraph UI["4. Next.js 16.5.3 Command Center (Vercel)"]
+        D1["2D SVG Site Plan + Replay / Inject + Active Policies"]
+        D2["Alerts Queue + EvidenceDrawer (Boxes + Analysis Trace)"]
+        D3["Activity Log (Events / Frames) + Frame Explorer (Boxes)"]
+        D4["Recharts 3.11 Analytics + Ask Sentinel (6 tools)"]
     end
 
-    A1 & A2 --> N1 --> N2 --> N3 --> N4 --> N5
-    N5 --> C1 & C2
-    N5 -->|"WebSocket /ws/live"| D1 & D2
+    A1 & A2 --> N1 --> N2 --> N3 --> N4
+    N4 -- "matches > 0" --> N5A
+    N4 -- "matches == 0" --> N5B
+    N5A & N5B --> C1 & C2
+    N5A -->|"WebSocket /ws/live"| D1 & D2
     C1 & C2 <--> D3 & D4
 ```
 
-### Core Engineering Thesis: Deterministic Rules + Agentic Context
-Rather than asking an LLM to independently invent security alerts on every frame (slow, costly, prone to false alarms and hallucinations):
-- **Deterministic rules (`rules.py`)** handle known safety conditions (`restricted_zone_breach`, `after_hours_person`, `loitering`, `repeat_unknown_vehicle`, `abandoned_object`, `crowd_threshold`, `telemetry_anomaly`) with 100% repeatability.
-- **Cross-frame memory & kinematics (`entities.py`, `fusion.py`)** link sightings across hours and compute **path linearity** (`straight_dist / total_path_dist`) so a gardener walking straight (`1.00`) never triggers loitering while a midnight intruder pacing (`0.10`, `240s` dwell) immediately escalates to `CRITICAL`.
-- **LLM orchestration (`pipeline.py`, `summarizer.py`, `qa_agent.py`)** focuses on semantic extraction, contextual alert explanations, operator recommendations, executive summaries, and tool-using RAG Q&A — called *only* when needed (**70% fewer alert-enrichment calls** than naive per-frame prompting).
+### Core Engineering Thesis: Divide Responsibilities Intelligently
+- **Perception (CV / VLM):** Pydantic-validated structured detections (`bbox_norm` + `foot_point_norm`) and real image-byte Gemini Vision when live.
+- **Temporal Reasoning (Python + SQLite):** Temporary tracking continuity (`entities.py`), path linearity (`straight_dist / total_path_dist` — `1.00` straight gardener vs `0.098` pacing intruder vs `0.00` stationary), and durable **`events` table** lifecycles (`events.py` + `detect_temporal_pattern()`).
+- **Agentic Reasoning (Conditional LangGraph + Pure Rules + Selective LLM):** Deterministic policies (`rules.py`) guarantee zero hallucinated alarms; conditional routing sends quiet frames straight to `persist_only`; Gemini enriches alerts, summaries, and Q&A — cutting alert-enrichment calls by **`70.0%`**.
 
 ---
 
-## 3. Assumptions & Open-Source References
+## 3. Assumptions, Datasets & Open-Source References
 
-- **Simulated Dataset (`demo_session.json`):** Synthetic 24-hour property patrol (30 frames, `F01–F30`, spanning `2026-12-26 06:00` through `2026-12-27 00:08`) with labeled `ground_truth` strictly isolated from runtime pipelines. Includes an intentional RF telemetry dropout (`F29`) and an in-flight `18%` battery drop (`F30`).
-- **Real Aerial Video Mode (`aerial_precomputed.json`):** 12 keyframes (`av_001.jpg`–`av_012.jpg`, `545.9 KB` total) extracted from FlytBase's public `flytbase-ahc-swe-qa-hackathon` sample clip (`video/samples/sample-1.mp4`, `1280×720`, 25 fps, 30 s) using `ffmpeg`, visually inspected and annotated from the actual pixels, paired with a matching descending altitude telemetry curve (`42.0 m → 1.2 m`).
-- **Architectural Inspiration (studied & re-implemented cleanly in original code):**
-  - `flytbase-ahc-swe-qa-hackathon` — telemetry protocol shape & sample aerial footage.
-  - `evISR_Intelligence` — LangGraph typed-state pipeline, nearest-timestamp telemetry fusion, path linearity concept, and compact context compression.
-  - `hawkeye-lite` — resolution-independent normalized `[0, 1]` polygons, ground-plane `foot_point`, and Jetson/TensorRT benchmark citations.
-  - `ai-vision-security` — pure-function rule engine and fast zero-GPU `pytest` testing pattern.
-  - `SentinelCV` — cooldown deduplication pattern and dark ops dashboard inspiration.
-  - `UAV-Dashboard` — seeded patrol waypoint loop drift math.
+- **Simulated Dataset (`demo_session.json`):** Synthetic 24-hour docked-drone patrol (30 frames, `F01–F30`, `2026-12-26 06:00` → `2026-12-27 00:08`) with isolated `ground_truth`, intentional RF telemetry dropout (`F29`), and in-flight `18%` battery drop (`F30`).
+- **Warehouse Exterior Patrol (`aerial_precomputed.json`):** 12 consistent frames (`av_001.jpg`–`av_012.jpg`, `779.8 KB` total; local `backend/app/data/warehouse_security_patrol.mp4`, `1280×720`, `25 fps`, `30.24s`). `AV01–AV09` are photorealistic scenes anchored to one fixed warehouse layout; `AV10–AV12` are optical-zoom (`1.55×`, `2.05×`) & RTH dock-pad crops of `AV09`. Pixel-frame `bbox_norm` hugs zoomed subjects while world-frame `foot_point_norm` keeps stationary coordinates accurate (`linearity = 0.0`).
+- **Architectural Inspiration (studied & re-implemented cleanly in original code):** `flytbase-ahc-swe-qa-hackathon`, `evISR_Intelligence`, `hawkeye-lite`, `ai-vision-security`, `SentinelCV`, and `UAV-Dashboard`.
 
 ---
 
-## 4. Tool Choices & Trade-offs
+## 4. Upgraded Tech Stack & Trade-offs
 
-| Layer | Chosen | Alternative Rejected | Why |
+| Layer | Chosen (Latest Verified) | Alternative Rejected | Why |
 |---|---|---|---|
-| **Agent Orchestration** | Single 5-node LangGraph `StateGraph` | 5 autonomous microservices | Modular, typed, traceable, testable — zero distributed overhead in a 48h prototype. |
-| **LLM / VLM** | Gemini 2.5 Flash API (`LLM_MODE=hybrid` + deterministic fallback) | Local `qwen3-vl:32b` via Ollama | Deploys on free cloud tiers without GPUs; fallback keeps the demo bulletproof under rate limits or zero-key testing. |
-| **Frame Search** | SQLite FTS5 + normalized 128-dim synonym-hash cosine (**RRF `k=60`**) | Keyword-only or vector-only | Combines exact ID/model matching (`Ford F150`, `00:01`) with paraphrased recall (`pickup truck`, `waiting too long`); easily swappable to `pgvector`. |
-| **Zone Geometry** | Pure-Python ray-casting on `[0, 1]` polygons | `cv2.pointPolygonTest` | Eliminates OpenCV/PyTorch runtime dependencies so the Docker image stays lean (`python:3.11-slim`). |
-| **Map UI** | Interactive 2D SVG Tactical Map | Cesium 3D globe + MediaMTX WebRTC | Instant load, zero tile/ICE failures, cleaner single-property situational view. |
-| **Auth** | None | JWT login/signup | Evaluators open the deployed link once and should land directly in the populated Command Center. |
+| **Backend Runtime** | FastAPI `0.168.5`, Uvicorn `0.58.0`, Pydantic `2.14.4`, SQLAlchemy `2.1.10` | Microservice swarm | Fast, typed, testable, lean `python:3.11-slim` Docker image |
+| **Agent Orchestration** | Conditional **LangGraph `1.3.6`** (`langchain-core 1.9.7`) `StateGraph` | Linear script / 5 agents | Real risk-based branching (`persist_only` vs `enrich_and_alert`) with minimal overhead |
+| **LLM / VLM** | **`google-genai 3.12.0`** (`gemini-2.5-flash`, `LLM_MODE=hybrid`, `tenacity 9.1.4`) | Local `qwen3-vl:32b` | Zero-GPU cloud deploys with real JPEG byte support + deterministic fallback |
+| **Frame Search** | SQLite WAL + `FTS5` BM25 (`AND`-before-`OR`) + 128-dim synonym-hash / Gemini vectors (**`RRF k=60`**) | Keyword-only or vector-only | Combines exact model/time matching with paraphrased recall; Postgres+`pgvector`-ready |
+| **Zone Geometry** | Pure-Python ray-casting on `[0, 1]` polygons + `foot_point_norm` | `cv2.pointPolygonTest` | Zero OpenCV runtime bloat |
+| **Frontend** | **Next.js `16.5.3` (Turbopack)**, **React `19.3.1`**, **TypeScript `7.1.2`**, **Tailwind `4.3.5`**, **Recharts `3.11.3`**, **Lucide `1.96.0`**, **Sonner `2.0.8`** | Cesium 3D globe + WebRTC | Instant load, `0` npm vulnerabilities, clean single-property situational view |
+| **Auth** | None | JWT login wall | Immediate evaluator access to populated Command Center |
 
 ---
 
 ## 5. Experimentation & Benchmarks *(30% Weight)*
 
-All metrics were computed programmatically by `backend/scripts/run_experiments.py` against the labeled 30-frame `demo_session.json` ground truth (zero fabricated numbers).
+Computed programmatically by `backend/scripts/run_experiments.py` against the labeled 30-frame `demo_session.json` ground truth (zero fabricated numbers).
 
 ### Experiment 1 — Alerting Strategy
 ![Experiment 1 — Alerting Strategy](charts/exp1_alerting_comparison.png)
@@ -111,79 +107,69 @@ All metrics were computed programmatically by `backend/scripts/run_experiments.p
 | Strategy | Precision | Recall | F1 | FP | FN | Avg ms/frame | Enrichment Calls |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Stateless Single-Frame (No Memory)* | 70.0% | 77.8% | 73.7% | 6 | 4 | 0.01 | 30 |
-| Rules + Memory (Fallback) | **100.0%** | **100.0%** | **100.0%** | **0** | **0** | 5.46 | 0 |
-| **Hybrid (Rules + Selective LLM)** | **100.0%** | **100.0%** | **100.0%** | **0** | **0** | 5.46 | **18 (`70.0%` fewer)** |
+| Rules + Memory (Fallback) | **100.0%** | **100.0%** | **100.0%** | **0** | **0** | 10.95 | 0 |
+| **Hybrid (Rules + Selective LLM)** | **100.0%** | **100.0%** | **100.0%** | **0** | **0** | 10.95 *(rules only)* | **18 (`70.0%` fewer)** |
 
-*\*When `GEMINI_API_KEY` is unset, the script evaluates a clearly labeled offline stateless single-frame baseline (no entity memory, no path linearity, no temporal telemetry join) and automatically switches to live `PURE_LLM_ALERT_PROMPT` when a key is provided.*
-
-**Takeaway:** The stateless baseline raised **6 false positives** (flagging daytime walking/gardener frames) and **missed 4 threats** (returning Blue Ford F150 without memory and `F29` telemetry dropout). Adding cross-frame memory + path linearity + deterministic rules eliminated both failure modes while cutting alert-enrichment calls by **70%** compared to naive per-frame LLM evaluation.
+*\*When `GEMINI_API_KEY` is unset, the script explicitly labels the baseline as `offline_stateless_baseline` and automatically switches to live `PURE_LLM_ALERT_PROMPT` when a key is provided. Total pipeline calls including `observe` = `48` vs `60` naive (`20.0%` fewer overall).*
 
 ### Experiment 2 — Frame Retrieval (12 Labeled Queries)
 ![Experiment 2 — Frame Retrieval](charts/exp2_search_hit_at_3.png)
 
 | Mode | Hit@1 | Hit@3 | MRR | Exact H@3 | Paraphrased H@3 | Ops H@3 |
 |---|---:|---:|---:|---:|---:|---:|
-| Keyword (FTS5) | 83.3% | 91.7% | 0.875 | 100% | 75% | 100% |
-| Vector (Synonym Cosine) | 83.3% | 100.0% | 0.917 | 100% | 100% | 100% |
-| **Hybrid (RRF `k=60`)** | **91.7%** | **100.0%** | **0.944** | **100%** | **100%** | **100%** |
+| Keyword (`FTS5` BM25) | 91.7% | 91.7% | 0.917 | 100% | **75%** | 100% |
+| Vector (Synonym Hash Cosine) | 83.3% | 100.0% | 0.917 | 100% | 100% | 100% |
+| **Hybrid (`RRF k=60`)** | **91.7%** | **100.0%** | **0.944** | **100%** | **100%** | **100%** |
 
-**Takeaway:** FTS5 struggled on paraphrased queries (e.g., `"pickup truck visits"` and `"someone waiting too long at entrance"` — `75%` Hit@3), while Hybrid RRF (`k=60`) outperformed both individual modes on **Hit@1 (`91.7%`)** and **MRR (`0.944`)**.
+*(Removing verbatim duplicate descriptions on objectless frames improved keyword MRR from `0.875 → 0.917`; Hybrid RRF still outperforms both individual modes on MRR.)*
 
 ### Experiment 3 — Context Compression (with Real Failure Caught!)
 ![Experiment 3 — Context Compression](charts/exp3_context_compression.png)
 
-- **Raw 30-frame full JSON:** `7,591` approx. tokens (`30,366` chars)
-- **Compact session digest (`v1`, `key_alerts[:6]`):** `554` approx. tokens — `92.7%` reduction, **but preserved only `4/5` facts!** *(Severity sorting pushed `abandoned_object` to alert #10, silently dropping it from the digest.)*
-- **Compact session digest (`v2`, `key_alerts[:12]`):** **`707` approx. tokens (`2,830` chars) — `90.7%` reduction with `5/5` facts preserved!**
+- **Raw 30-frame full JSON:** `7,781` approx. tokens (`31,126` chars)
+- **Compact digest v1 (`key_alerts[:6]`):** `554` approx. tokens — preserved only **`4/5` facts** *(severity sort dropped `abandoned_object`!)*
+- **Compact digest v2 (`key_alerts[:12]` + event counts):** **`682` approx. tokens (`2,729` chars) — `91.2%` reduction with `5/5` facts preserved!**
 
 ---
 
-## 6. Testing & Edge Cases
+## 6. Testing & Verification (`39/39` `pytest` + Production Build + Chrome QA)
 
-`pytest -v --tb=short` → **`27 passed in 2.88s`** (zero network dependency, 6 test modules):
-
-| Scenario Tested | Expected Behavior | Result |
-|---|---|---|
-| Gardener straight walk (`F04–F06`, `linearity=1.00`) | 0 alerts (no false positive) | PASS |
-| Blue Ford F150 parked 3h then exiting (`F12`) & returning (`F16`) | Exactly **2 visits** (exit not double-counted) | PASS |
-| Midnight pacing at Main Gate (`F25–F28`, `linearity=0.10`, `240s`) | **1 deduplicated `CRITICAL` alert** per rule linking all 4 frames | PASS |
-| Restricted warehouse breach (`F23–F24`) | `CRITICAL` polygon breach (`foot_point_norm` inside zone) | PASS |
-| Unattended black backpack (`F14–F15`) vs. bag with owner | Fires `MEDIUM` only when unattended `>= 120s` | PASS |
-| Crowd of 5 (`F19–F20`) vs. 3 people | Fires `MEDIUM` only at `>= 4` | PASS |
-| Telemetry dropout (`F29`) | No crash; `telemetry_stale=True` warning alert | PASS |
-| Low battery `18%` in flight (`F30`) vs. charging (`F21`) | `HIGH` in flight; **0 alerts** when charging | PASS |
-| FTS5 punctuation query `"what's near the gate?! (urgent)"` | Sanitized query, zero SQLite errors | PASS |
-| Q&A `"Was a red helicopter seen?"` | Honest *no recorded evidence*, `cited_frame_ids=[]` | PASS |
+- **Automated tests:** **`39 passed`** across 7 zero-GPU `pytest` modules (`test_fusion`, `test_rules`, `test_memory`, `test_alert_manager`, `test_search_and_qa`, `test_api_integration`, **`test_three_layers`**).
+  - New coverage verifies: `bbox_norm` bounds validation, `_load_local_frame_bytes()` path-traversal guard, conditional LangGraph routing (`persist_only` vs `escalate_alert`) + 4-layer `decision_trace`, durable `events` lifecycle aggregation (`Visit #1` normal vs `Visit #2` anomalous), **`AlertManager.hydrate_from_db()` cooldown survival across simulated restarts**, `get_event_history` + `get_zone_details` Q&A tools, and `GET /api/sessions/{id}/events` + `GET /api/policies`.
+- **Frontend & Dependency Verification:** `tsc --noEmit` exit `0`, **`next build` (Turbopack, Next `16.5.3`) exit `0`**, `0` npm audit vulnerabilities, `pip check` clean (`No broken requirements found.`).
+- **Real-Browser Chrome QA (`1440×900` & `1280×720`):** `0` app console errors, `0` failed network requests (`200`/`304`), `0` broken images across both sessions, `Ack` persistence verified across hard reload, `Boxes` overlay toggle, `Events` vs `Frames` toggle, `Policies` inspector, `Analysis Trace` accordion, `Inject Event` toast visibility, and `5x Replay`.
 
 ---
 
 ## 7. Results Showcase
 
-- **Executive 1-Sentence Summary (`demo-24h`):**
+- **Executive 1-Sentence Summary (`demo-24h` — 30 frames, 9 entities, 12 events, 9 deduplicated alerts):**
   > *"Across 30 patrol frames, a Blue Ford F150 entered 2 times, while 4 critical after-hours/restricted alerts fired at main gate and warehouse restricted (battery dropped to 18% triggering RTH)."*
-- **Executive 1-Sentence Summary (`aerial-sample-1`):**
-  > *"Across 12 aerial patrol frames, normal activity (car) was logged with zero security alerts and intact perimeter status."*
-- **Grounded Q&A Sample:**
-  - *Q:* "How many times did the blue Ford F150 enter today?"
-  - *A:* "Blue Ford F150 appeared with **2 distinct visits** between 2026-12-26 09:00 and 2026-12-26 16:45 across main gate, garage (8 frames: `[Frame F07]`, `[Frame F08]`, `[Frame F09]`, `[Frame F12]`, `[Frame F13]`, `[Frame F16]`)."
-
-*(Insert 4 screenshots from your live deployed URL before exporting PDF: Command Center map + summary, Evidence Drawer for `F25–F28`, Frame Explorer showing real `sample-1.mp4` frames, and Ask Sentinel chat with clickable citations.)*
+- **Executive 1-Sentence Summary (`aerial-sample-1` — 12 frames, 6 entities, 8 events, 6 deduplicated alerts):**
+  > *"Across 12 patrol frames, a Blue Ford F150 entered 2 times, while 3 critical after-hours/restricted alerts fired at warehouse restricted (battery dropped to 18% triggering RTH)."*
+- **Grounded Q&A (`aerial-sample-1`):**
+  - *Q:* `"Which zones are restricted?"` → `"Monitored zones (5): Drone Dock, Main Gate, Garage & Driveway, East Perimeter, Warehouse (Restricted). Restricted geofenced zone(s): Warehouse (Restricted)."` (`get_zone_details`)
+  - *Q:* `"What events happened today?"` → Returns all **8 lifecycle events anomalous-first** (`Unattended Black Backpack`, `Blue Ford F150 — Visit #2`, `Restricted-zone intrusion`, `Low battery RTH`, followed by routine daytime events) with verified `[Frame AVxx]` citations.
+  - *Q:* `"Was a red helicopter seen?"` → Honest refusal (`cited_frame_ids=[]`).
 
 ---
 
-## 8. AI Tool Usage, Bugs Caught & What Was New
+## 8. AI Tool Usage & 12 Real Bugs Caught
 
-Full prompt-by-prompt log tracked in `docs/PROMPT_LOG.md`. Concrete engineering interventions I made while directing AI:
+Full prompt-by-prompt log tracked in `docs/PROMPT_LOG.md`. Concrete engineering catches during the build:
 
-1. **Stationary-linearity inversion (`fusion.py`):** The reference repo (`evISR_Intelligence`) returned `1.0` when `total_dist == 0`, which would treat a motionless midnight intruder as straight-line transit! I inverted it to return **`0.0`**.
-2. **Exit miscounted as Visit #2 (`entities.py`):** Naive `gap > 30 min` counted the Blue Ford F150 *departing* at `12:00` as Visit #2 (making `16:40` Visit #3). Fixed by skipping visit increments on `exiting`/`parked` continuations.
-3. **Event-time vs. wall-clock cooldown (`alert_manager.py`):** Switched cooldown tracking from `time.time()` to `frame.timestamp` so fast 24-hour replay never collapses separate daytime and midnight alerts.
-4. **Incomplete display name (`entities.py`):** Caught `"Unattended Black at garage"` and fixed `_build_display_name()` to preserve `object_type` (`"Black Backpack"`).
-5. **Empty-sky Q&A citations (`qa_agent.py`):** Filtered `"What objects?"` example citations so empty frames `F01–F03` aren't cited.
-6. **Digest truncation (`summarizer.py`):** Caught by Experiment 3 (`4/5` facts) and widened `key_alerts[:12]` (`5/5` facts at `90.7%` token savings).
-7. **Proactive security patch (`frontend`):** Upgraded `next@15.2.4` → `next@15.5.31` after noticing `CVE-2025-66478` (which blocks Vercel deploys).
-
-**Tools/concepts deepened during this build:** LangGraph `StateGraph` orchestration, Reciprocal Rank Fusion (`RRF`) hybrid indexing, aerial ground-plane `foot_point` polygon geometry, and structured benchmark-driven prompt/context compression.
+1. **Stationary-linearity inversion (`fusion.py`):** Flipped `total_dist == 0` from `1.0` to **`0.0`** so motionless midnight intruders trigger loitering.
+2. **Exit miscounted as Visit #2 (`entities.py`):** Skipped visit increments on `exiting`/`parked` continuations (`12:00` exit stays Visit #1).
+3. **Wall-clock vs. event-time cooldown (`alert_manager.py`):** Switched to `frame.timestamp` so fast replay behaves identically to real time.
+4. **Cross-zone repeat-vehicle duplicate & ack reopening (`alert_manager.py`):** Set `dedup_zone = "*"` for `repeat_unknown_vehicle` and reopened `acknowledged=False` on severity escalation (`demo-24h`: `10 → 9` clean alerts).
+5. **Display-name omission (`entities.py`):** Fixed `"Unattended Black"` → `"Black Backpack"`.
+6. **Empty-sky Q&A citations (`qa_agent.py`):** Filtered `"What objects?"` citations to frames containing detected objects.
+7. **Digest truncation (`summarizer.py`):** Caught by Experiment 3 (`4/5` facts) → widened `key_alerts[:12]` (`5/5` facts at `91.2%` reduction).
+8. **Duplicate objectless headlines (`llm.py`):** Replaced verbatim description repetition with crisp factual headlines — improving FTS5 keyword MRR `0.875 → 0.917` and balancing card heights.
+9. **`"charging box"` false activity (`llm.py`):** Chrome retest caught `AV01` labeled `"Drone charging"` from `"charging box"` → fixed with negative lookahead (`charging` not followed by `box/dock/pad/station`).
+10. **Toast hidden behind drawer (`layout.tsx`):** Moved Sonner `<Toaster />` from `bottom-right` to `bottom-left` (`zIndex: 100`, `duration={4500}`).
+11. **Anomalous events truncated in Q&A (`qa_agent.py`):** `"What events happened today?"` showed only the first `5` routine events → sorted anomalous-first and raised display cap to `8`.
+12. **Dependency hygiene:** Patched `next@15.2.4` (`CVE-2025-66478`) → **`next@16.5.3`**, and caught `google-genai 3.12.0` incompatibility with `tenacity 9.2.1` via `pip check` → pinned back to `tenacity 9.1.4`.
 
 ---
 
@@ -191,14 +177,9 @@ Full prompt-by-prompt log tracked in `docs/PROMPT_LOG.md`. Concrete engineering 
 
 | Layer | 48-Hour Prototype (AeroSentinel) | Production Fleet Scale (100+ Docks) |
 |---|---|---|
-| **Ingest & Streaming** | JSON simulator + pre-sampled MP4 keyframes | RTSP/WebRTC via **MediaMTX** + **Kafka (KRaft)** partitioned by `dock_id` + MISB ST0601 KLV decoding |
-| **Edge CV Perception** | Offline keyframe extraction + Gemini Vision | **Jetson Orin NX** running YOLOv8/11 + ByteTrack via **TensorRT FP16/INT8** (~52–65 FPS, exceeding ≥15 FPS target) |
-| **Agent Orchestration** | Single-process LangGraph workflow | Stateless worker pool consuming Kafka topics; **Langfuse** tracing for cost/latency/rule drift |
-| **Media & Evidence** | Static JPEGs / structured frame cards | **MinIO / S3** encrypted clip & snapshot storage with retention lifecycle rules |
-| **Search & Time-Series** | SQLite WAL + FTS5 + 128-dim cosine | **PostgreSQL + pgvector (HNSW)** partitioned by `org_id` + date; **TimescaleDB** for 2 Hz telemetry |
-| **Alerting & Dedup** | In-process dict + FastAPI WebSocket | **Redis** distributed cooldown state + SMS/Webhook/VMS escalation + operator audit trail |
-
-### Next Steps (With 2 More Weeks)
-1. Live RTSP/WebRTC ingest with **YOLOv11 + ByteTrack + BoT-SORT** appearance ReID for true visual cross-frame matching.
-2. Multi-dock mission coordination (automatic second-drone dispatch to verify `CRITICAL` breaches).
-3. Human-in-the-loop alert feedback loop to tune per-property zone thresholds and whitelist known vehicles automatically.
+| **Ingest & Streaming** | JSON simulator + pre-sampled MP4 keyframes | RTSP/WebRTC via **MediaMTX** + **Kafka (KRaft)** partitioned by `dock_id` + MISB ST0601 KLV |
+| **Edge CV Perception** | Offline keyframe script + live Gemini Vision bytes | **Jetson Orin NX** running YOLOv8/11 + ByteTrack/BoT-SORT via **TensorRT FP16/INT8** (~52–65 FPS) |
+| **Agent Orchestration** | Single-process conditional LangGraph workflow | Stateless worker pool consuming Kafka topics; **Langfuse** tracing for cost/latency/rule drift |
+| **Media & Evidence** | Static JPEGs in `public/aerial_frames/` | **MinIO / S3** encrypted clip & snapshot storage with lifecycle retention |
+| **Search & Time-Series** | SQLite WAL + `FTS5` + 128-dim cosine | **PostgreSQL + `pgvector` (HNSW)** partitioned by `(org_id, date)`; **TimescaleDB** for 2 Hz telemetry |
+| **Alerting & Dedup** | DB-hydrated dict + FastAPI WebSocket | **Redis** TTL dedup + pub/sub fanout + SMS/Webhook/VMS escalation + operator audit trail |

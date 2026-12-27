@@ -1,11 +1,24 @@
 import type { Metadata } from "next";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "sonner";
 import "./globals.css";
 
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains-mono",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "AeroSentinel — Drone Security Analyst Agent",
+  title: "AeroSentinel — Autonomous Drone Security Analyst",
   description:
-    "Agentic AI drone security monitoring, cross-frame memory, evidence-backed alerting, hybrid frame indexing, and cited Q&A.",
+    "Cross-frame entity memory, deterministic evidence-backed alerting, hybrid frame search, and cited Q&A for docked security drones.",
 };
 
 export default function RootLayout({
@@ -14,15 +27,20 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
-      <body className="min-h-screen bg-[#070b14] text-slate-200 antialiased">
+    <html
+      lang="en"
+      className={`dark ${inter.variable} ${jetbrainsMono.variable}`}
+    >
+      <body className="min-h-screen bg-[#09090b] font-sans text-zinc-100 antialiased selection:bg-zinc-200 selection:text-zinc-950">
         {children}
         <Toaster
           theme="dark"
-          position="bottom-right"
-          richColors
+          position="bottom-left"
+          duration={4500}
+          style={{ zIndex: 100 }}
           toastOptions={{
-            className: "border border-slate-700/80 bg-slate-900 text-slate-100",
+            className:
+              "border border-white/10 bg-[#14151a] text-zinc-100 shadow-2xl",
           }}
         />
       </body>

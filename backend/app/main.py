@@ -133,6 +133,8 @@ def create_app(
         active_db.init_db()
         if auto_seed:
             seed_default_sessions()
+        for rec in active_db.list_sessions():
+            alert_mgr.hydrate_from_db(rec.id)
         yield
 
     app = FastAPI(
@@ -178,6 +180,58 @@ def create_app(
     def get_zones() -> dict[str, Any]:
         return {"zones": zones}
 
+    @app.get("/api/policies")
+    def get_policies() -> dict[str, Any]:
+        restricted_zones = [z["name"] for z in zones if z.get("restricted")]
+        return {
+            "policies": [
+                {
+                    "rule_id": "restricted_zone_breach",
+                    "name": "Restricted Zone Breach",
+                    "severity": "CRITICAL",
+                    "threshold": f"Footpoint inside polygon ({', '.join(restricted_zones) or 'none'})",
+                },
+                {
+                    "rule_id": "after_hours_person",
+                    "name": "After-Hours Intrusion",
+                    "severity": "CRITICAL / HIGH",
+                    "threshold": f"Curfew {active_cfg.after_hours_start:02d}:00–{active_cfg.after_hours_end:02d}:00",
+                },
+                {
+                    "rule_id": "loitering",
+                    "name": "Loitering Detection",
+                    "severity": "CRITICAL / HIGH",
+                    "threshold": f"Dwell ≥ {active_cfg.loiter_dwell_seconds}s & linearity < {active_cfg.loiter_linearity_threshold:.2f}",
+                },
+                {
+                    "rule_id": "repeat_unknown_vehicle",
+                    "name": "Repeat Unknown Vehicle",
+                    "severity": "HIGH / MEDIUM",
+                    "threshold": "Non-whitelisted ≥ 2 visits (> 30m gap)",
+                },
+                {
+                    "rule_id": "abandoned_object",
+                    "name": "Unattended Object",
+                    "severity": "MEDIUM",
+                    "threshold": f"No person present, dwell ≥ {active_cfg.abandoned_object_seconds}s",
+                },
+                {
+                    "rule_id": "crowd_threshold",
+                    "name": "Crowd Gathering",
+                    "severity": "MEDIUM",
+                    "threshold": f"≥ {active_cfg.crowd_threshold} people in frame",
+                },
+                {
+                    "rule_id": "telemetry_anomaly",
+                    "name": "Telemetry / Low Battery",
+                    "severity": "HIGH / MEDIUM / LOW",
+                    "threshold": f"Stale > {active_cfg.telemetry_stale_window_seconds:.1f}s or battery < {active_cfg.low_battery_threshold_pct:.0f}% in flight",
+                },
+            ],
+            "cooldown_seconds": active_cfg.alert_cooldown_seconds,
+            "after_hours_window": f"{active_cfg.after_hours_start:02d}:00–{active_cfg.after_hours_end:02d}:00",
+        }
+
     @app.get("/api/sessions")
     def list_sessions() -> dict[str, Any]:
         sessions = active_db.list_sessions()
@@ -186,6 +240,7 @@ def create_app(
             frames = active_db.list_frames(s.id)
             alerts = active_db.list_alerts(s.id)
             entities = active_db.list_entities(s.id)
+            events = active_db.list_events(s.id)
             items.append(
                 {
                     **s.model_dump(mode="json"),
@@ -193,6 +248,7 @@ def create_app(
                     "alert_count": len(alerts),
                     "critical_alert_count": sum(1 for a in alerts if a.severity == "CRITICAL"),
                     "entity_count": len(entities),
+                    "event_count": len(events),
                     "replay_state": replay.get_state(s.id),
                 }
             )
@@ -288,6 +344,26 @@ def create_app(
             "session_id": session_id,
             "count": len(entities),
             "entities": [e.model_dump(mode="json") for e in entities],
+        }
+
+    @app.get("/api/sessions/{session_id}/events")
+    def get_events(
+        session_id: str,
+        event_type: str | None = Query(default=None),
+        zone: str | None = Query(default=None),
+        anomalous_only: bool = Query(default=False),
+    ) -> dict[str, Any]:
+        _require_session(session_id)
+        events = active_db.list_events(
+            session_id,
+            event_type=event_type or None,
+            zone=zone or None,
+            anomalous_only=anomalous_only,
+        )
+        return {
+            "session_id": session_id,
+            "count": len(events),
+            "events": [ev.model_dump(mode="json") for ev in events],
         }
 
     @app.get("/api/sessions/{session_id}/alerts")
@@ -393,6 +469,7 @@ def create_app(
             session_id,
             body.question.strip(),
             llm_client=llm_client,
+            zones=zones,
         )
         return resp.model_dump(mode="json")
 

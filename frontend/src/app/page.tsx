@@ -1,13 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Activity,
-  BarChart3,
-  MessageSquareText,
-  Radar,
-  Search,
-} from "lucide-react";
+import { ChevronDown, ChevronUp, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { ActivityLog } from "@/components/ActivityLog";
 import { AlertsPanel } from "@/components/AlertsPanel";
@@ -24,9 +18,11 @@ import type {
   AlertRecord,
   AnalyticsData,
   EntityRecord,
+  EventRecord,
   ExperimentsResponse,
   IndexedFrame,
   InjectKind,
+  PoliciesResponse,
   ReplayState,
   SessionInfo,
   SessionSummary,
@@ -36,19 +32,20 @@ import { useLiveSocket, type LiveEventMessage } from "@/lib/ws";
 
 type TabId = "command" | "log" | "explorer" | "analytics" | "chat";
 
-const TABS: { id: TabId; label: string; icon: typeof Radar }[] = [
-  { id: "command", label: "Command Center", icon: Radar },
-  { id: "log", label: "Activity Log", icon: Activity },
-  { id: "explorer", label: "Frame Explorer", icon: Search },
-  { id: "analytics", label: "Analytics", icon: BarChart3 },
-  { id: "chat", label: "Ask Sentinel", icon: MessageSquareText },
+const TABS: { id: TabId; label: string }[] = [
+  { id: "command", label: "Command Center" },
+  { id: "log", label: "Activity Log" },
+  { id: "explorer", label: "Frame Explorer" },
+  { id: "analytics", label: "Analytics" },
+  { id: "chat", label: "Ask Sentinel" },
 ];
 
 const SEVERITY_RANK = { LOW: 1, MEDIUM: 2, HIGH: 3, CRITICAL: 4 } as const;
 
 function sortAlerts(list: AlertRecord[]): AlertRecord[] {
   return [...list].sort((a, b) => {
-    const rankDiff = (SEVERITY_RANK[b.severity] || 0) - (SEVERITY_RANK[a.severity] || 0);
+    const rankDiff =
+      (SEVERITY_RANK[b.severity] || 0) - (SEVERITY_RANK[a.severity] || 0);
     if (rankDiff !== 0) return rankDiff;
     return b.timestamp.localeCompare(a.timestamp);
   });
@@ -62,9 +59,12 @@ export default function HomePage() {
   const [activeTab, setActiveTab] = useState<TabId>("command");
 
   const [summary, setSummary] = useState<SessionSummary | null>(null);
+  const [briefExpanded, setBriefExpanded] = useState(false);
   const [frames, setFrames] = useState<IndexedFrame[]>([]);
   const [alerts, setAlerts] = useState<AlertRecord[]>([]);
   const [entities, setEntities] = useState<EntityRecord[]>([]);
+  const [events, setEvents] = useState<EventRecord[]>([]);
+  const [policies, setPolicies] = useState<PoliciesResponse | null>(null);
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [experiments, setExperiments] = useState<ExperimentsResponse | null>(null);
   const [replayState, setReplayState] = useState<ReplayState>({
@@ -88,25 +88,26 @@ export default function HomePage() {
 
   const loadSessionData = useCallback(async (sid: string) => {
     const reqId = ++sessionReqIdRef.current;
-    const [sumRes, frameRes, alertRes, entRes, anaRes, expRes] = await Promise.all([
-      api.getSummary(sid),
-      api.searchFrames(sid, { top_k: 200 }),
-      api.getAlerts(sid),
-      api.getEntities(sid),
-      api.getAnalytics(sid),
-      api.getExperiments(sid),
-    ]);
-    // Ignore stale responses if the operator switched sessions mid-flight
+    const [sumRes, frameRes, alertRes, entRes, evtRes, anaRes, expRes] =
+      await Promise.all([
+        api.getSummary(sid),
+        api.searchFrames(sid, { top_k: 200 }),
+        api.getAlerts(sid),
+        api.getEntities(sid),
+        api.getEvents(sid),
+        api.getAnalytics(sid),
+        api.getExperiments(sid),
+      ]);
     if (reqId !== sessionReqIdRef.current) return;
     setSummary(sumRes);
     setFrames(frameRes.results.map((r) => r.frame));
     setAlerts(sortAlerts(alertRes.alerts));
     setEntities(entRes.entities);
+    setEvents(evtRes.events);
     setAnalytics(anaRes);
     setExperiments(expRes);
   }, []);
 
-  // Initial bootstrap with gentle "Waking backend..." notice for sleeping free hosts
   useEffect(() => {
     let alive = true;
     const wakeTimer = setTimeout(() => {
@@ -115,10 +116,15 @@ export default function HomePage() {
 
     (async () => {
       try {
-        const [zRes, sRes] = await Promise.all([api.getZones(), api.getSessions()]);
+        const [zRes, sRes, pRes] = await Promise.all([
+          api.getZones(),
+          api.getSessions(),
+          api.getPolicies(),
+        ]);
         if (!alive) return;
         setZones(zRes.zones);
         setSessions(sRes.sessions);
+        setPolicies(pRes);
         const preferred =
           sRes.sessions.find((s) => s.id === "demo-24h") || sRes.sessions[0];
         if (preferred) {
@@ -153,6 +159,7 @@ export default function HomePage() {
     setActiveSessionId(sid);
     setExplorerZone("");
     setDrawerOpen(false);
+    setBriefExpanded(false);
     const meta = sessions.find((s) => s.id === sid);
     if (meta) setReplayState(meta.replay_state);
     try {
@@ -162,11 +169,13 @@ export default function HomePage() {
     }
   };
 
-  // Real-time WebSocket event wiring
   const handleLiveMessage = useCallback(
     (msg: LiveEventMessage) => {
       const data = msg.data || {};
-      if (msg.event === "frame_processed" && data.session_id === activeSessionId) {
+      if (
+        msg.event === "frame_processed" &&
+        data.session_id === activeSessionId
+      ) {
         const incoming = data.frame as IndexedFrame;
         setFrames((prev) => {
           const exists = prev.some((f) => f.id === incoming.id);
@@ -198,7 +207,10 @@ export default function HomePage() {
             toast.info(`${incoming.severity}: ${incoming.title}`);
           }
         }
-      } else if (msg.event === "replay_state" && data.session_id === activeSessionId) {
+      } else if (
+        msg.event === "replay_state" &&
+        data.session_id === activeSessionId
+      ) {
         const st = data as unknown as ReplayState;
         setReplayState(st);
         if (st.status === "completed") {
@@ -207,6 +219,7 @@ export default function HomePage() {
           setFrames([]);
           setAlerts([]);
           setEntities([]);
+          setEvents([]);
           setAnalytics(null);
           setSummary(null);
           setDrawerOpen(false);
@@ -243,6 +256,7 @@ export default function HomePage() {
         setFrames([]);
         setAlerts([]);
         setEntities([]);
+        setEvents([]);
         setAnalytics(null);
         setSummary(null);
         setDrawerOpen(false);
@@ -335,7 +349,6 @@ export default function HomePage() {
   const latestFrame = frames.length > 0 ? frames[frames.length - 1] : null;
   const activeSessionMode =
     sessions.find((s) => s.id === activeSessionId)?.mode ?? "simulated";
-  // Derive drawer alert from live alerts array so merged frames/acks stay in sync
   const liveSelectedAlert = selectedAlert
     ? alerts.find((a) => a.alert_id === selectedAlert.alert_id) || selectedAlert
     : null;
@@ -344,55 +357,114 @@ export default function HomePage() {
   ).length;
 
   return (
-    <div className="min-h-screen bg-[#070b14]">
+    <div className="min-h-screen bg-[#09090b]">
       <TopBar
         sessions={sessions}
         activeSessionId={activeSessionId}
         onSelectSession={handleSelectSession}
-        summary={summary}
-        onRefreshSummary={handleRefreshSummary}
-        refreshingSummary={refreshingSummary}
         wsConnected={wsConnected}
         criticalCount={criticalCount}
       />
 
-      <main className="mx-auto max-w-[1440px] px-4 py-4 sm:px-6">
-        {/* Navigation Tabs */}
-        <nav className="mb-4 flex flex-wrap gap-1.5 border-b border-slate-800/80 pb-3">
+      {/* Underline Tab Navigation */}
+      <div className="border-b border-white/[0.07] bg-[#09090b]">
+        <nav
+          aria-label="Primary sections"
+          className="mx-auto flex max-w-[1440px] gap-1 overflow-x-auto px-4 sm:px-6"
+        >
           {TABS.map((t) => {
-            const Icon = t.icon;
             const active = activeTab === t.id;
             return (
               <button
                 key={t.id}
                 onClick={() => setActiveTab(t.id)}
-                className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
+                className={`relative shrink-0 px-3 py-2.5 text-xs font-medium transition-colors duration-150 ${
                   active
-                    ? "bg-cyan-500/15 text-cyan-200 ring-1 ring-cyan-500/35"
-                    : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+                    ? "text-zinc-50"
+                    : "text-zinc-500 hover:text-zinc-200"
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
-                <span>{t.label}</span>
+                {t.label}
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-1 bottom-0 h-[2px] bg-zinc-100"
+                  />
+                )}
               </button>
             );
           })}
         </nav>
+      </div>
 
+      <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
         {loading ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-slate-800 bg-[#0b1222] py-24 text-center">
-            <div className="h-8 w-8 animate-spin rounded-full border-2 border-cyan-500/30 border-t-cyan-400" />
-            <p className="mt-4 text-sm font-medium text-slate-200">
+          <div className="flex flex-col items-center justify-center rounded-lg border border-white/[0.08] bg-[#111216] py-24 text-center">
+            <div className="h-5 w-5 animate-spin rounded-full border-2 border-white/15 border-t-zinc-100" />
+            <p className="mt-4 text-sm font-medium text-zinc-200">
               {wakingMsg
-                ? "Waking AeroSentinel backend (free-tier cold start)..."
-                : "Loading drone patrol intelligence..."}
+                ? "Waking AeroSentinel backend…"
+                : "Loading patrol session…"}
             </p>
-            <p className="mt-1 text-xs text-slate-500">
-              Pre-seeding indexed frames, entities, and security alerts
+            <p className="mt-1 text-xs text-zinc-500">
+              Hydrating indexed frames, entity memory, and alerts
             </p>
           </div>
         ) : (
           <>
+            {/* Calm Editorial Patrol Brief (disclosure) */}
+            {summary && activeTab === "command" && (
+              <section className="mb-4 rounded-lg border border-white/[0.08] bg-[#111216] px-4 py-3">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                  <div className="min-w-0 flex-1">
+                    <span className="text-[0.625rem] font-medium uppercase tracking-[0.1em] text-zinc-500">
+                      Patrol Brief
+                    </span>
+                    <p className="mt-0.5 max-w-[92ch] text-[0.875rem] leading-relaxed text-zinc-100">
+                      {summary.one_sentence_summary}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center justify-end gap-1 pt-0.5">
+                    <button
+                      onClick={handleRefreshSummary}
+                      disabled={refreshingSummary}
+                      title="Regenerate summary"
+                      aria-label="Regenerate patrol summary"
+                      className="rounded-md p-1.5 text-zinc-500 transition-colors hover:bg-white/[0.06] hover:text-zinc-100 disabled:opacity-40"
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${
+                          refreshingSummary ? "animate-spin" : ""
+                        }`}
+                      />
+                    </button>
+                    <button
+                      onClick={() => setBriefExpanded((v) => !v)}
+                      aria-expanded={briefExpanded}
+                      className="flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-zinc-100"
+                    >
+                      <span>Briefing</span>
+                      {briefExpanded ? (
+                        <ChevronUp className="h-3.5 w-3.5" />
+                      ) : (
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {briefExpanded && summary.briefing_bullets.length > 0 && (
+                  <ul className="mt-3 space-y-1.5 border-t border-white/[0.07] pt-3 pl-4 text-xs leading-relaxed text-zinc-300">
+                    {summary.briefing_bullets.map((b, i) => (
+                      <li key={i} className="list-disc marker:text-zinc-600">
+                        {b}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
+
             {activeTab === "command" && (
               <div className="space-y-4">
                 <LiveReplayBar
@@ -420,6 +492,7 @@ export default function HomePage() {
                   <div className="lg:col-span-5">
                     <AlertsPanel
                       alerts={alerts}
+                      policies={policies}
                       onSelectAlert={openAlertDrawer}
                       onAckAlert={handleAckAlert}
                     />
@@ -434,8 +507,10 @@ export default function HomePage() {
               <ActivityLog
                 frames={frames}
                 entities={entities}
+                events={events}
                 zones={zones}
                 onSelectFrame={openFrameDrawer}
+                onSelectFrameId={(fid) => openFrameById(fid, false)}
               />
             )}
 
@@ -450,7 +525,11 @@ export default function HomePage() {
             )}
 
             {activeTab === "analytics" && (
-              <AnalyticsCharts analytics={analytics} experiments={experiments} />
+              <AnalyticsCharts
+                sessionId={activeSessionId}
+                analytics={analytics}
+                experiments={experiments}
+              />
             )}
 
             {activeTab === "chat" && (

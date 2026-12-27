@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-27T00:54:00",
+  "generated_at": "2026-12-27T14:32:24",
   "dataset": "demo_session.json (30 frames)",
   "exp1_alerting": {
     "name": "Experiment 1: Alerting Strategy (30-frame ground truth)",
@@ -24,7 +24,7 @@
         "precision": 1.0,
         "recall": 1.0,
         "f1": 1.0,
-        "avg_latency_ms": 5.83,
+        "avg_latency_ms": 10.95,
         "enrichment_llm_calls": 0
       },
       {
@@ -35,7 +35,7 @@
         "precision": 1.0,
         "recall": 1.0,
         "f1": 1.0,
-        "avg_latency_ms": 5.83,
+        "avg_latency_ms": 10.95,
         "latency_scope": "local_rules_only",
         "enrichment_llm_calls": 18,
         "total_pipeline_llm_calls": 48,
@@ -50,9 +50,9 @@
     "query_count": 12,
     "modes": {
       "keyword": {
-        "hit_at_1": 0.8333,
+        "hit_at_1": 0.9167,
         "hit_at_3": 0.9167,
-        "mrr": 0.875,
+        "mrr": 0.9167,
         "by_category_hit_at_3": {
           "exact": 1.0,
           "paraphrased": 0.75,
@@ -157,7 +157,7 @@
         "top3_hybrid": [
           "F27",
           "F24",
-          "F22"
+          "F25"
         ],
         "hit_at_3": true
       },
@@ -205,10 +205,10 @@
   },
   "exp3_compression": {
     "name": "Experiment 3: Context Compression (Raw JSON vs. Compact Digest)",
-    "raw_chars": 30366,
-    "raw_approx_tokens": 7591,
-    "digest_chars": 2686,
-    "digest_approx_tokens": 671,
+    "raw_chars": 31126,
+    "raw_approx_tokens": 7781,
+    "digest_chars": 2729,
+    "digest_approx_tokens": 682,
     "token_reduction_pct": 91.2,
     "facts_preserved": 5,
     "facts_total": 5,

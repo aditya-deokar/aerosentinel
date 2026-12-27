@@ -1,167 +1,176 @@
 {
   "session": {
     "id": "aerial-sample-1",
-    "name": "Aerial Patrol Video (sample-1.mp4)",
+    "name": "Warehouse Drone Patrol (Generated)",
     "mode": "aerial_video",
-    "source_attribution": "Keyframes extracted from FlytBase flytbase-ahc-swe-qa-hackathon (video/samples/sample-1.mp4, 1280x720 25fps 30s). Visually annotated from actual pixels; descending patrol telemetry paired to match observed altitude profile.",
+    "source_attribution": "Custom 12-keyframe warehouse exterior security patrol generated for AeroSentinel testing (AV01-AV09 photorealistic aerial scenes anchored to one fixed warehouse layout; AV10-AV12 optical zoom & return-to-home crops of AV09). Assembled locally into backend/app/data/warehouse_security_patrol.mp4 (1280x720, 25fps, ~30s). Synthetic patrol telemetry paired to match camera altitude and shift timeline.",
     "interval_sec": 2.5
   },
   "frames": [
     {
       "frame_id": "AV01",
       "session_id": "aerial-sample-1",
-      "timestamp": "2026-12-26T11:00:00",
+      "timestamp": "2026-12-26T07:30:00",
       "video_timestamp_sec": 0.0,
       "source": "video_frame",
-      "zone_hint": "main_gate",
+      "zone_hint": "dock_pad",
       "image_url": "/aerial_frames/av_001.jpg",
-      "description": "High-altitude daytime aerial view of campus buildings, baseball field, multi-lane road with a dark car in the right lane, and distant parking lots under clear skies.",
-      "detected_objects_hint": [
-        { "object_type": "car", "color": "dark", "count": 1, "confidence": 0.88, "track_key": "av_car_1", "foot_point_norm": [0.71, 0.92], "whitelisted": true }
-      ],
-      "telemetry": { "timestamp": "2026-12-26T11:00:00", "drone_id": "drone-1", "lat": 18.52062, "lon": 73.85712, "altitude_m": 42.0, "speed_ms": 6.4, "heading_deg": 245.0, "battery_pct": 91.0, "flight_status": "in_flight", "dock_status": "launched" }
+      "description": "Early-morning aerial establishing view of the empty industrial warehouse yard: drone dock pad with charging box at bottom-left, closed black main gate with keypad, two white roll-up bay doors on left, red-and-white striped restricted zone at upper-center-right, and clear east chain-link perimeter fence.",
+      "detected_objects_hint": [],
+      "telemetry": { "timestamp": "2026-12-26T07:30:00", "drone_id": "drone-1", "lat": 18.52042, "lon": 73.85674, "altitude_m": 35.0, "speed_ms": 0.0, "heading_deg": 45.0, "battery_pct": 98.0, "flight_status": "in_flight", "dock_status": "launched" }
     },
     {
       "frame_id": "AV02",
       "session_id": "aerial-sample-1",
-      "timestamp": "2026-12-26T11:00:02.500000",
+      "timestamp": "2026-12-26T08:15:00",
       "video_timestamp_sec": 2.5,
       "source": "video_frame",
       "zone_hint": "main_gate",
       "image_url": "/aerial_frames/av_002.jpg",
-      "description": "Drone holds high altitude overlooking the baseball complex, perimeter brick-and-iron fence, and clear multi-lane road with parked vehicles visible near the lower-left building lot.",
+      "description": "Authorized maintenance worker wearing a high-visibility neon yellow safety vest and carrying a clipboard walking steadily past the closed black main gate toward the loading bay apron.",
       "detected_objects_hint": [
-        { "object_type": "car", "color": "mixed", "count": 3, "confidence": 0.78, "track_key": "av_lot_west", "foot_point_norm": [0.16, 0.76], "whitelisted": true }
+        { "object_type": "person", "subtype": "maintenance_worker", "count": 1, "confidence": 0.95, "attribute_confidence": 0.92, "track_key": "av_wh_worker_1", "bbox_norm": [0.415, 0.53, 0.455, 0.65], "foot_point_norm": [0.435, 0.645], "whitelisted": true }
       ],
-      "telemetry": { "timestamp": "2026-12-26T11:00:02.500000", "drone_id": "drone-1", "lat": 18.52065, "lon": 73.85715, "altitude_m": 39.5, "speed_ms": 6.1, "heading_deg": 242.0, "battery_pct": 90.6, "flight_status": "in_flight", "dock_status": "launched" }
+      "telemetry": { "timestamp": "2026-12-26T08:15:00", "drone_id": "drone-1", "lat": 18.52064, "lon": 73.85708, "altitude_m": 34.0, "speed_ms": 2.8, "heading_deg": 355.0, "battery_pct": 93.0, "flight_status": "in_flight", "dock_status": "launched" }
     },
     {
       "frame_id": "AV03",
       "session_id": "aerial-sample-1",
-      "timestamp": "2026-12-26T11:00:05",
+      "timestamp": "2026-12-26T09:00:00",
       "video_timestamp_sec": 5.0,
       "source": "video_frame",
       "zone_hint": "main_gate",
       "image_url": "/aerial_frames/av_003.jpg",
-      "description": "Aerial frame descending slightly above the road intersection; a dark sedan approaches northbound near the right curve while a cluster of parked cars lines the lower-left lot.",
+      "description": "Blue Ford F150 crew-cab pickup truck entering the warehouse yard through the open black sliding main gate from the outer road.",
       "detected_objects_hint": [
-        { "object_type": "car", "color": "dark", "count": 1, "confidence": 0.89, "track_key": "av_car_2", "foot_point_norm": [0.77, 0.73], "whitelisted": true }
+        { "object_type": "truck", "subtype": "pickup_truck", "color": "blue", "make_model": "Ford F150", "count": 1, "confidence": 0.97, "attribute_confidence": 0.84, "bbox_norm": [0.47, 0.645, 0.615, 0.90], "foot_point_norm": [0.545, 0.89], "whitelisted": false }
       ],
-      "telemetry": { "timestamp": "2026-12-26T11:00:05", "drone_id": "drone-1", "lat": 18.52068, "lon": 73.85722, "altitude_m": 36.0, "speed_ms": 6.8, "heading_deg": 240.0, "battery_pct": 90.2, "flight_status": "in_flight", "dock_status": "launched" }
+      "telemetry": { "timestamp": "2026-12-26T09:00:00", "drone_id": "drone-1", "lat": 18.52065, "lon": 73.85710, "altitude_m": 33.5, "speed_ms": 4.2, "heading_deg": 15.0, "battery_pct": 88.0, "flight_status": "in_flight", "dock_status": "launched" }
     },
     {
       "frame_id": "AV04",
       "session_id": "aerial-sample-1",
-      "timestamp": "2026-12-26T11:00:07.500000",
+      "timestamp": "2026-12-26T09:04:00",
       "video_timestamp_sec": 7.5,
       "source": "video_frame",
-      "zone_hint": "main_gate",
+      "zone_hint": "garage",
       "image_url": "/aerial_frames/av_004.jpg",
-      "description": "Continuing descent over the campus road entrance; the dark sedan advances south along the right lane past the intersection and perimeter wall.",
+      "description": "Blue Ford F150 pickup truck parked neatly on the concrete loading bay apron beside the white roll-up bay door on the left side of the warehouse; main gate closed behind it.",
       "detected_objects_hint": [
-        { "object_type": "car", "color": "dark", "count": 1, "confidence": 0.91, "track_key": "av_car_2", "foot_point_norm": [0.78, 0.78], "whitelisted": true }
+        { "object_type": "truck", "subtype": "pickup_truck", "color": "blue", "make_model": "Ford F150", "count": 1, "confidence": 0.96, "attribute_confidence": 0.82, "bbox_norm": [0.242, 0.305, 0.392, 0.435], "foot_point_norm": [0.32, 0.43], "whitelisted": false }
       ],
-      "telemetry": { "timestamp": "2026-12-26T11:00:07.500000", "drone_id": "drone-1", "lat": 18.52072, "lon": 73.85732, "altitude_m": 31.5, "speed_ms": 7.0, "heading_deg": 238.0, "battery_pct": 89.8, "flight_status": "in_flight", "dock_status": "launched" }
+      "telemetry": { "timestamp": "2026-12-26T09:04:00", "drone_id": "drone-1", "lat": 18.52092, "lon": 73.85682, "altitude_m": 32.0, "speed_ms": 1.6, "heading_deg": 320.0, "battery_pct": 85.0, "flight_status": "in_flight", "dock_status": "launched" }
     },
     {
       "frame_id": "AV05",
       "session_id": "aerial-sample-1",
-      "timestamp": "2026-12-26T11:00:10",
+      "timestamp": "2026-12-26T10:30:00",
       "video_timestamp_sec": 10.0,
       "source": "video_frame",
-      "zone_hint": "perimeter_fence",
+      "zone_hint": "main_gate",
       "image_url": "/aerial_frames/av_005.jpg",
-      "description": "Mid-altitude aerial pass paralleling the brick-pillared perimeter fence and creek; the dark sedan travels along the outer lane with the baseball field visible behind the fence.",
+      "description": "Authorized white cargo delivery van stopped inside the open main gate driveway while a delivery courier holds a cardboard parcel beside the open side door.",
       "detected_objects_hint": [
-        { "object_type": "car", "color": "dark", "count": 1, "confidence": 0.90, "track_key": "av_car_2", "foot_point_norm": [0.86, 0.80], "whitelisted": true }
+        { "object_type": "van", "subtype": "cargo_van", "color": "white", "count": 1, "confidence": 0.95, "attribute_confidence": 0.91, "bbox_norm": [0.435, 0.59, 0.578, 0.86], "foot_point_norm": [0.51, 0.80], "whitelisted": true },
+        { "object_type": "person", "subtype": "delivery_courier", "count": 1, "confidence": 0.92, "attribute_confidence": 0.87, "track_key": "av_wh_courier_1", "bbox_norm": [0.565, 0.68, 0.60, 0.805], "foot_point_norm": [0.58, 0.79], "whitelisted": true }
       ],
-      "telemetry": { "timestamp": "2026-12-26T11:00:10", "drone_id": "drone-1", "lat": 18.52076, "lon": 73.85745, "altitude_m": 25.0, "speed_ms": 6.6, "heading_deg": 235.0, "battery_pct": 89.4, "flight_status": "in_flight", "dock_status": "launched" }
+      "telemetry": { "timestamp": "2026-12-26T10:30:00", "drone_id": "drone-1", "lat": 18.52066, "lon": 73.85712, "altitude_m": 31.0, "speed_ms": 2.4, "heading_deg": 180.0, "battery_pct": 78.0, "flight_status": "in_flight", "dock_status": "launched" }
     },
     {
       "frame_id": "AV06",
       "session_id": "aerial-sample-1",
-      "timestamp": "2026-12-26T11:00:12.500000",
+      "timestamp": "2026-12-26T14:10:00",
       "video_timestamp_sec": 12.5,
       "source": "video_frame",
-      "zone_hint": "perimeter_fence",
+      "zone_hint": "garage",
       "image_url": "/aerial_frames/av_006.jpg",
-      "description": "Lower approach toward the drainage creek and paved walkway; a white sedan approaches down the right road lane alongside the perimeter fence.",
+      "description": "Unattended black backpack left sitting upright beside the leftmost yellow safety bollard at the warehouse loading bay apron with no people or vehicles anywhere in the yard.",
       "detected_objects_hint": [
-        { "object_type": "car", "color": "white", "count": 1, "confidence": 0.89, "track_key": "av_car_3", "foot_point_norm": [0.93, 0.56], "whitelisted": true }
+        { "object_type": "backpack", "subtype": "unattended_bag", "color": "black", "count": 1, "confidence": 0.92, "attribute_confidence": 0.78, "track_key": "av_wh_bag_1", "bbox_norm": [0.132, 0.445, 0.153, 0.482], "foot_point_norm": [0.14, 0.47], "whitelisted": false }
       ],
-      "telemetry": { "timestamp": "2026-12-26T11:00:12.500000", "drone_id": "drone-1", "lat": 18.52079, "lon": 73.85756, "altitude_m": 18.5, "speed_ms": 5.8, "heading_deg": 230.0, "battery_pct": 89.0, "flight_status": "in_flight", "dock_status": "launched" }
+      "telemetry": { "timestamp": "2026-12-26T14:10:00", "drone_id": "drone-1", "lat": 18.52094, "lon": 73.85680, "altitude_m": 29.0, "speed_ms": 1.8, "heading_deg": 240.0, "battery_pct": 66.0, "flight_status": "in_flight", "dock_status": "launched" }
     },
     {
       "frame_id": "AV07",
       "session_id": "aerial-sample-1",
-      "timestamp": "2026-12-26T11:00:15",
+      "timestamp": "2026-12-26T14:14:00",
       "video_timestamp_sec": 15.0,
       "source": "video_frame",
-      "zone_hint": "perimeter_fence",
+      "zone_hint": "garage",
       "image_url": "/aerial_frames/av_007.jpg",
-      "description": "Low-altitude sweep entering the grassy drainage corridor beside the paved footpath and athletic complex; walkway is clear with no pedestrians detected.",
-      "detected_objects_hint": [],
-      "telemetry": { "timestamp": "2026-12-26T11:00:15", "drone_id": "drone-1", "lat": 18.52081, "lon": 73.85763, "altitude_m": 11.0, "speed_ms": 4.9, "heading_deg": 225.0, "battery_pct": 88.6, "flight_status": "in_flight", "dock_status": "launched" }
+      "description": "Closer lower-altitude drone hover inspection confirming the same unattended black backpack still sitting alone beside the yellow bollard at the left roll-up bay door after 4 minutes.",
+      "detected_objects_hint": [
+        { "object_type": "backpack", "subtype": "unattended_bag", "color": "black", "count": 1, "confidence": 0.95, "attribute_confidence": 0.88, "track_key": "av_wh_bag_1", "bbox_norm": [0.218, 0.502, 0.236, 0.542], "foot_point_norm": [0.14, 0.47], "whitelisted": false }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T14:14:00", "drone_id": "drone-1", "lat": 18.52095, "lon": 73.85679, "altitude_m": 21.0, "speed_ms": 0.6, "heading_deg": 245.0, "battery_pct": 62.0, "flight_status": "in_flight", "dock_status": "launched" }
     },
     {
       "frame_id": "AV08",
       "session_id": "aerial-sample-1",
-      "timestamp": "2026-12-26T11:00:17.500000",
+      "timestamp": "2026-12-26T16:40:00",
       "video_timestamp_sec": 17.5,
       "source": "video_frame",
-      "zone_hint": "perimeter_fence",
+      "zone_hint": "main_gate",
       "image_url": "/aerial_frames/av_008.jpg",
-      "description": "Low fence-line inspection above the narrow stream; chain-link perimeter fence on the left appears intact and unobstructed with stadium lights ahead.",
-      "detected_objects_hint": [],
-      "telemetry": { "timestamp": "2026-12-26T11:00:17.500000", "drone_id": "drone-1", "lat": 18.52082, "lon": 73.85765, "altitude_m": 6.5, "speed_ms": 4.1, "heading_deg": 220.0, "battery_pct": 88.2, "flight_status": "in_flight", "dock_status": "launched" }
+      "description": "Late-afternoon view: the same blue Ford F150 pickup truck returned and is maneuvering inside the open main gate driveway for a second visit today.",
+      "detected_objects_hint": [
+        { "object_type": "truck", "subtype": "pickup_truck", "color": "blue", "make_model": "Ford F150", "count": 1, "confidence": 0.96, "attribute_confidence": 0.85, "bbox_norm": [0.515, 0.53, 0.685, 0.755], "foot_point_norm": [0.59, 0.72], "whitelisted": false }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T16:40:00", "drone_id": "drone-1", "lat": 18.52065, "lon": 73.85712, "altitude_m": 32.5, "speed_ms": 3.5, "heading_deg": 210.0, "battery_pct": 54.0, "flight_status": "in_flight", "dock_status": "launched" }
     },
     {
       "frame_id": "AV09",
       "session_id": "aerial-sample-1",
-      "timestamp": "2026-12-26T11:00:20",
+      "timestamp": "2026-12-26T23:18:00",
       "video_timestamp_sec": 20.0,
       "source": "video_frame",
-      "zone_hint": "perimeter_fence",
+      "zone_hint": "warehouse_restricted",
       "image_url": "/aerial_frames/av_009.jpg",
-      "description": "Close-range aerial inspection hovering just above the water surface along the chain-link perimeter fence and riprap embankment; no anomalies observed.",
-      "detected_objects_hint": [],
-      "telemetry": { "timestamp": "2026-12-26T11:00:20", "drone_id": "drone-1", "lat": 18.52083, "lon": 73.85766, "altitude_m": 3.5, "speed_ms": 3.2, "heading_deg": 218.0, "battery_pct": 87.8, "flight_status": "in_flight", "dock_status": "launched" }
+      "description": "Nighttime security sweep under LED pole lights: unauthorized person in a dark hoodie crouching inside the red-and-white diagonal striped restricted zone inspecting the rear steel warehouse door.",
+      "detected_objects_hint": [
+        { "object_type": "person", "subtype": "person_dark_hoodie", "count": 1, "confidence": 0.94, "attribute_confidence": 0.72, "track_key": "av_wh_intruder_1", "bbox_norm": [0.652, 0.20, 0.678, 0.258], "foot_point_norm": [0.66, 0.25], "whitelisted": false }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T23:18:00", "drone_id": "drone-1", "lat": 18.52124, "lon": 73.85721, "altitude_m": 30.0, "speed_ms": 3.9, "heading_deg": 20.0, "battery_pct": 42.0, "flight_status": "in_flight", "dock_status": "launched" }
     },
     {
       "frame_id": "AV10",
       "session_id": "aerial-sample-1",
-      "timestamp": "2026-12-26T11:00:22.500000",
+      "timestamp": "2026-12-26T23:20:00",
       "video_timestamp_sec": 22.5,
       "source": "video_frame",
-      "zone_hint": "perimeter_fence",
+      "zone_hint": "warehouse_restricted",
       "image_url": "/aerial_frames/av_010.jpg",
-      "description": "Low creek-level forward pass with reflective calm water, intact chain-link fencing on the left bank, and American flag visible above the stadium embankment.",
-      "detected_objects_hint": [],
-      "telemetry": { "timestamp": "2026-12-26T11:00:22.500000", "drone_id": "drone-1", "lat": 18.52084, "lon": 73.85767, "altitude_m": 2.0, "speed_ms": 2.8, "heading_deg": 215.0, "battery_pct": 87.4, "flight_status": "in_flight", "dock_status": "launched" }
+      "description": "Optical zoom pass (1.55x) on the restricted rear warehouse alcove at night: same person in dark hoodie remains inside the red-and-white hazard stripes checking the locked steel door.",
+      "detected_objects_hint": [
+        { "object_type": "person", "subtype": "person_dark_hoodie", "count": 1, "confidence": 0.95, "attribute_confidence": 0.78, "track_key": "av_wh_intruder_1", "bbox_norm": [0.556, 0.318, 0.585, 0.402], "foot_point_norm": [0.66, 0.25], "whitelisted": false }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T23:20:00", "drone_id": "drone-1", "lat": 18.52125, "lon": 73.85720, "altitude_m": 22.0, "speed_ms": 1.1, "heading_deg": 18.0, "battery_pct": 36.0, "flight_status": "in_flight", "dock_status": "launched" }
     },
     {
       "frame_id": "AV11",
       "session_id": "aerial-sample-1",
-      "timestamp": "2026-12-26T11:00:25",
+      "timestamp": "2026-12-26T23:21:30",
       "video_timestamp_sec": 25.0,
       "source": "video_frame",
-      "zone_hint": "perimeter_fence",
+      "zone_hint": "warehouse_restricted",
       "image_url": "/aerial_frames/av_011.jpg",
-      "description": "Very low-altitude visual sweep of the rocky drainage bank and perimeter fence line approaching the small footbridge ahead; area remains completely clear.",
-      "detected_objects_hint": [],
-      "telemetry": { "timestamp": "2026-12-26T11:00:25", "drone_id": "drone-1", "lat": 18.52085, "lon": 73.85768, "altitude_m": 1.5, "speed_ms": 2.2, "heading_deg": 214.0, "battery_pct": 87.0, "flight_status": "in_flight", "dock_status": "launched" }
+      "description": "Tight nighttime optical inspection (2.05x) capturing evidence of the same unauthorized person still loitering motionless at the restricted rear warehouse door after 3.5 minutes.",
+      "detected_objects_hint": [
+        { "object_type": "person", "subtype": "person_dark_hoodie", "count": 1, "confidence": 0.96, "attribute_confidence": 0.83, "track_key": "av_wh_intruder_1", "bbox_norm": [0.532, 0.382, 0.569, 0.495], "foot_point_norm": [0.66, 0.25], "whitelisted": false }
+      ],
+      "telemetry": { "timestamp": "2026-12-26T23:21:30", "drone_id": "drone-1", "lat": 18.52125, "lon": 73.85720, "altitude_m": 18.5, "speed_ms": 0.4, "heading_deg": 18.0, "battery_pct": 31.0, "flight_status": "in_flight", "dock_status": "launched" }
     },
     {
       "frame_id": "AV12",
       "session_id": "aerial-sample-1",
-      "timestamp": "2026-12-26T11:00:27.500000",
+      "timestamp": "2026-12-26T23:23:00",
       "video_timestamp_sec": 27.5,
       "source": "video_frame",
-      "zone_hint": "perimeter_fence",
+      "zone_hint": "dock_pad",
       "image_url": "/aerial_frames/av_012.jpg",
-      "description": "End of aerial inspection run hovering cleanly near water level overlooking the intact perimeter fence, stadium wall, and clear drainage channel.",
+      "description": "Low-altitude nighttime return-to-home approach over the illuminated drone charging dock pad and closed main gate as drone battery drops to 18% while in flight.",
       "detected_objects_hint": [],
-      "telemetry": { "timestamp": "2026-12-26T11:00:27.500000", "drone_id": "drone-1", "lat": 18.52086, "lon": 73.85769, "altitude_m": 1.2, "speed_ms": 1.4, "heading_deg": 212.0, "battery_pct": 86.7, "flight_status": "in_flight", "dock_status": "launched" }
+      "telemetry": { "timestamp": "2026-12-26T23:23:00", "drone_id": "drone-1", "lat": 18.52042, "lon": 73.85672, "altitude_m": 14.0, "speed_ms": 6.8, "heading_deg": 225.0, "battery_pct": 18.0, "flight_status": "in_flight", "dock_status": "launched" }
     }
   ]
 }

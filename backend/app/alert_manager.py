@@ -64,6 +64,34 @@ class AlertManager:
             for key in [k for k in self._active_by_key if k[0] == session_id]:
                 del self._active_by_key[key]
 
+    def hydrate_from_db(self, session_id: str) -> int:
+        """Restore active cooldown keys from persisted alerts after a server restart."""
+        alerts = self.db.list_alerts(session_id)
+        restored = 0
+        # Walk oldest -> newest so the latest event timestamp wins per dedup key
+        for alert in sorted(alerts, key=lambda a: a.timestamp):
+            entity_key = None
+            if alert.decision_trace and isinstance(alert.decision_trace, dict):
+                entity_key = (alert.decision_trace.get("temporal") or {}).get("entity_key")
+            if not entity_key and alert.entity_id:
+                entity_key = alert.entity_id.split(":", 1)[-1]
+            if not entity_key:
+                if alert.rule_id == "crowd_threshold":
+                    entity_key = f"crowd_{alert.zone}"
+                elif alert.rule_id == "telemetry_anomaly":
+                    entity_key = (
+                        "drone_low_battery"
+                        if "battery" in alert.title.lower()
+                        else "drone_telemetry_stale"
+                    )
+                else:
+                    entity_key = f"restricted_{alert.zone}"
+            dedup_zone = "*" if alert.rule_id == "repeat_unknown_vehicle" else alert.zone
+            key = (session_id, alert.rule_id, dedup_zone, entity_key)
+            self._active_by_key[key] = (alert.alert_id, alert.timestamp)
+            restored += 1
+        return restored
+
     def process_match(
         self,
         *,
@@ -75,6 +103,8 @@ class AlertManager:
         telemetry_stale: bool = False,
         explanation_override: str | None = None,
         action_override: str | None = None,
+        event_id: str | None = None,
+        decision_trace: dict[str, Any] | None = None,
     ) -> tuple[AlertRecord, bool]:
         """Persist or merge a RuleMatch into an evidence-backed AlertRecord.
 
@@ -102,6 +132,13 @@ class AlertManager:
                         existing.severity, 0
                     )
                     new_sev = match.severity if escalated else existing.severity
+                    merged_trace = decision_trace or existing.decision_trace
+                    if merged_trace and isinstance(merged_trace, dict):
+                        action_blk = dict(merged_trace.get("action") or {})
+                        action_blk["dedup_merged"] = len(merged_frames) > 1
+                        action_blk["frame_count"] = len(merged_frames)
+                        action_blk["escalated"] = bool(escalated)
+                        merged_trace = {**merged_trace, "action": action_blk}
                     updated = existing.model_copy(
                         update={
                             "evidence_frame_ids": merged_frames,
@@ -109,6 +146,8 @@ class AlertManager:
                             "title": match.title if len(merged_frames) > 1 else existing.title,
                             "explanation": explanation_override or existing.explanation,
                             "recommended_action": action_override or existing.recommended_action,
+                            "event_id": event_id or existing.event_id,
+                            "decision_trace": merged_trace,
                             "timestamp": max(existing.timestamp, ts),
                             # Reopen alert for operator review when severity escalates
                             "acknowledged": False if escalated else existing.acknowledged,
@@ -139,7 +178,9 @@ class AlertManager:
             recommended_action=action_override or match.recommended_action_default,
             evidence_frame_ids=list(dict.fromkeys([*match.evidence_frame_ids, frame_id])),
             entity_id=match.entity_id,
+            event_id=event_id,
             telemetry_snapshot=tel_snapshot,
+            decision_trace=decision_trace,
             timestamp=ts,
             acknowledged=False,
         )

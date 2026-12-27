@@ -166,3 +166,32 @@
   - `docs/SUBMISSION_CHECKLIST.md` — Final 3-link public incognito verification gate & rubric self-check.
   - Updated `README.md` with complete local commands, benchmark summary, and doc index.
 - **Status:** All 14 phases (`00`–`13`) implemented, verified, committed, and pushed. Ready for final manual cloud deploy (Render + Vercel), live screenshots, PDF share, and voiceover recording!
+
+---
+
+## Entry #15 — Warehouse Patrol Video, Explainer Video & 3-Layer Product Upgrade
+- **Timestamp:** 2026-12-27 IST
+- **Thinking before implementing:**
+  - Replaced the campus baseball-field `sample-1.mp4` session with a purpose-built **warehouse exterior drone security patrol** (`AV01–AV12`, `779.8 KB`, local `warehouse_security_patrol.mp4`, `1280×720`, `25 fps`, `30.24s`) so evaluators see realistic security scenarios (worker, blue F-150 Visit #1/#2, delivery van, unattended backpack, night restricted-door breach, optical zoom dwell, low-battery RTH) matching `property_zones.json`.
+  - Audited the prototype honestly against the **Perception (CV) → Temporal Reasoning → Agentic Reasoning** architecture and closed 5 real gaps as native security-ops product features (zero tutorial/quiz clutter):
+    1. Validated `bbox_norm`, `subtype`, `attribute_confidence` + toggleable `AnnotatedFrame` overlays (`Boxes` button).
+    2. Safe `_load_local_frame_bytes()` passing real JPEG bytes to Gemini Vision when live (path-traversal guarded).
+    3. Durable **`events` table** (`EventORM` + `events.py`) completing **Frame → Event → Session** 3-tier memory, `Events`/`Frames` toggle in `Activity Log`, and `detect_temporal_pattern()`.
+    4. True **conditional LangGraph routing** (`evaluate_policy → enrich_and_alert | persist_only`), 4-layer `decision_trace` accordion (`Analysis Trace` inside `EvidenceDrawer`), DB-hydrated cooldowns (`AlertManager.hydrate_from_db()`), read-only `GET /api/policies` inspector, and 2 new Q&A tools (`get_event_history`, `get_zone_details`).
+  - Also rendered a `02:32` annotated security-concepts & edge-case explainer video (`aerosentinel_edge_cases_explainer.mp4`, local & gitignored) covering all 8 security terms, 6 warehouse edge cases, and the `00:01 → 00:12` loitering timeline.
+- **Bugs caught & fixed during real-browser Chrome QA:**
+  - Objectless frame headlines duplicated full description → concise factual headlines (`FTS5` keyword MRR improved `0.875 → 0.917`).
+  - `"charging box"` in `AV01` misclassified airborne drone as `charging` → fixed with negative lookahead regex.
+  - Sonner toast rendered behind `EvidenceDrawer` at `bottom-right` → moved to `bottom-left` (`zIndex: 100`, `duration={4500}`).
+  - `EvidenceDrawer` vertical fold tightened (`h-40` thumbnails) so `TELEMETRY SNAPSHOT` sits above the fold at `1440×900`.
+  - `"What events happened today?"` truncated at `selected[:5]` → sorted anomalous-first and raised cap to `8`.
+- **Verification:** `39/39` `pytest` passing (added `test_three_layers.py`), `100.0%` alerting F1, `0.944` Hybrid RRF MRR, `91.2%` digest compression (`7,781 → 682` tokens, `5/5` facts), Chrome QA `0` app console errors & `134/134` requests `200`/`304`.
+
+---
+
+## Entry #16 — Full Dependency Upgrade to Latest Versions & Doc Sync
+- **Timestamp:** 2026-12-27 IST
+- **Upgrades applied:**
+  - **Backend (`backend/requirements.txt` + `.venv`):** `langchain-core` `1.9.6 → 1.9.7` (caught `google-genai 3.12.0` requiring `tenacity<9.2.0` via `pip check`, kept `tenacity 9.1.4` cleanly — `No broken requirements found.`). Current floor versions synced (`fastapi>=0.168.5`, `uvicorn>=0.58.0`, `pydantic>=2.14.4`, `sqlalchemy>=2.1.10`, `langgraph>=1.3.6`, `google-genai>=3.12.0`, `numpy>=2.5.5`, `matplotlib>=3.11.2`, `pytest>=9.2.0`).
+  - **Frontend (`frontend/package.json`):** `next` `15.5.31 → 16.5.3` (Turbopack), `react`/`react-dom` `19.0 → 19.3.1`, `recharts` `2.15.4 → 3.11.3`, `lucide-react` `0.475.0 → 1.96.0`, `sonner` `2.0.1 → 2.0.8`, `tailwindcss`/`@tailwindcss/postcss` `→ 4.3.5`, `@types/node` `22 → 26.6.12`, `@types/react` `→ 19.3.4`, `typescript` `5.9.3 → 7.1.2` (`0` npm audit vulnerabilities).
+- **Verification:** `tsc --noEmit` exit `0`, `next build` (Turbopack, Next `16.5.3`) exit `0`, `39/39` `pytest` passing, `pip check` clean, live REST smoke tests passing (`17` endpoints). All docs across `aerosentinel/` and `learn/` synced to the latest architecture, versions, and metrics.

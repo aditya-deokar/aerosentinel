@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Bot, Send, Sparkles, User, Wrench } from "lucide-react";
+import { ArrowUp, Wrench } from "lucide-react";
 import { api } from "@/lib/api";
 import type { QAResponse } from "@/lib/types";
 
@@ -29,7 +29,8 @@ const SIM_SUGGESTED_PROMPTS = [
 
 const AERIAL_SUGGESTED_PROMPTS = [
   "What objects were in the video?",
-  "Were any cars seen near the perimeter fence?",
+  "How many times did the blue Ford F150 enter today?",
+  "Was anyone in the restricted warehouse at night?",
   "Were there any drone battery or telemetry issues?",
   "Was a red helicopter seen?",
 ];
@@ -37,7 +38,7 @@ const AERIAL_SUGGESTED_PROMPTS = [
 const INITIAL_MESSAGE: ChatMessage = {
   role: "assistant",
   content:
-    "I am AeroSentinel. Ask anything about this drone session — I query the indexed frame history, cross-frame entities, and alerts directly, and cite every supporting frame.",
+    "Ask anything about this patrol session. Every reply is grounded directly in the indexed frame database, cross-frame entity memory, and alert records, with clickable frame citations.",
 };
 
 function renderFormattedText(text: string) {
@@ -45,7 +46,7 @@ function renderFormattedText(text: string) {
   return parts.map((part, idx) => {
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
       return (
-        <strong key={idx} className="font-semibold text-slate-50">
+        <strong key={idx} className="font-semibold text-zinc-50">
           {part.slice(2, -2)}
         </strong>
       );
@@ -60,7 +61,9 @@ export function AskSentinelChat({
   onSelectFrameId,
 }: AskSentinelChatProps) {
   const suggestedPrompts =
-    sessionMode === "aerial_video" ? AERIAL_SUGGESTED_PROMPTS : SIM_SUGGESTED_PROMPTS;
+    sessionMode === "aerial_video"
+      ? AERIAL_SUGGESTED_PROMPTS
+      : SIM_SUGGESTED_PROMPTS;
   const [threadsBySession, setThreadsBySession] = useState<
     Record<string, ChatMessage[]>
   >({});
@@ -117,29 +120,26 @@ export function AskSentinelChat({
   };
 
   return (
-    <div className="flex min-h-[520px] flex-col overflow-hidden rounded-xl border border-slate-800/80 bg-[#0b1222]">
-      <div className="flex items-center justify-between border-b border-slate-800/70 px-4 py-3">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-cyan-400" />
-          <div>
-            <h2 className="text-sm font-semibold text-slate-100">
-              Ask Sentinel (Grounded RAG Q&A)
-            </h2>
-            <p className="text-[11px] text-slate-400">
-              Click any cited frame pill to inspect its exact evidence & telemetry
-            </p>
-          </div>
+    <div className="flex min-h-[540px] flex-col overflow-hidden rounded-lg border border-white/[0.08] bg-[#111216]">
+      <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-3">
+        <div>
+          <h2 className="text-sm font-semibold tracking-tight text-zinc-100">
+            Ask Sentinel
+          </h2>
+          <p className="text-xs text-zinc-500">
+            Grounded Q&amp;A over indexed frames, entities, and alerts
+          </p>
         </div>
       </div>
 
-      {/* Starter prompt chips */}
-      <div className="flex flex-wrap gap-1.5 border-b border-slate-800/60 bg-slate-900/40 px-4 py-2.5">
+      {/* Starter prompts */}
+      <div className="flex flex-wrap gap-1.5 border-b border-white/[0.06] bg-white/[0.015] px-5 py-2.5">
         {suggestedPrompts.map((p) => (
           <button
             key={p}
             onClick={() => sendQuestion(p)}
             disabled={loading}
-            className="rounded-full border border-slate-700/80 bg-slate-900 px-3 py-1 text-xs text-slate-300 transition hover:border-cyan-500/50 hover:text-cyan-200 disabled:opacity-50"
+            className="rounded border border-white/[0.08] bg-[#0c0d10] px-2.5 py-1 text-xs text-zinc-300 transition-colors hover:border-white/[0.2] hover:text-zinc-100 disabled:opacity-50"
           >
             {p}
           </button>
@@ -147,69 +147,56 @@ export function AskSentinelChat({
       </div>
 
       {/* Messages */}
-      <div className="flex-1 space-y-4 overflow-y-auto p-4">
+      <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
         {messages.map((m, idx) => (
           <div
             key={idx}
-            className={`flex gap-3 ${
+            className={`flex ${
               m.role === "user" ? "justify-end" : "justify-start"
             }`}
           >
-            {m.role === "assistant" && (
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cyan-500/30 bg-cyan-500/10 text-cyan-400">
-                <Bot className="h-4 w-4" />
+            {m.role === "user" ? (
+              <div className="max-w-[78%] rounded-lg bg-zinc-800 px-3.5 py-2.5 text-sm leading-relaxed text-zinc-100">
+                {m.content}
               </div>
-            )}
+            ) : (
+              <div className="max-w-[85%] border-l border-white/[0.14] pl-4 text-sm leading-relaxed text-zinc-200">
+                <div>{renderFormattedText(m.content)}</div>
 
-            <div
-              className={`max-w-[82%] rounded-xl px-3.5 py-2.5 text-sm leading-relaxed ${
-                m.role === "user"
-                  ? "bg-cyan-500/20 text-cyan-50 ring-1 ring-cyan-500/30"
-                  : "border border-slate-800 bg-slate-900/80 text-slate-200"
-              }`}
-            >
-              <div>{renderFormattedText(m.content)}</div>
+                {m.citedFrameIds && m.citedFrameIds.length > 0 && (
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                    <span className="mr-1 text-[0.625rem] font-medium uppercase tracking-[0.08em] text-zinc-500">
+                      Citations
+                    </span>
+                    {m.citedFrameIds.map((fid) => (
+                      <button
+                        key={fid}
+                        onClick={() => onSelectFrameId(fid)}
+                        className="rounded border border-white/[0.12] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[0.6875rem] font-medium text-zinc-200 transition-colors hover:border-zinc-200 hover:bg-white/[0.08]"
+                      >
+                        {fid}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
-              {m.citedFrameIds && m.citedFrameIds.length > 0 && (
-                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] uppercase tracking-wider text-slate-500">
-                    Evidence:
-                  </span>
-                  {m.citedFrameIds.map((fid) => (
-                    <button
-                      key={fid}
-                      onClick={() => onSelectFrameId(fid)}
-                      className="rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 font-mono text-[11px] font-medium text-cyan-300 transition hover:bg-cyan-500/25"
-                    >
-                      Frame {fid}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {m.toolsUsed && m.toolsUsed.length > 0 && (
-                <div className="mt-2 flex items-center gap-1.5 text-[10px] text-slate-500">
-                  <Wrench className="h-2.5 w-2.5" />
-                  <span className="font-mono">
-                    {m.toolsUsed.join(", ")}
-                    {m.generatedBy ? ` · ${m.generatedBy}` : ""}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {m.role === "user" && (
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-300">
-                <User className="h-4 w-4" />
+                {m.toolsUsed && m.toolsUsed.length > 0 && (
+                  <div className="mt-2 flex items-center gap-1.5 font-mono text-[0.625rem] text-zinc-500">
+                    <Wrench className="h-2.5 w-2.5" />
+                    <span>
+                      {m.toolsUsed.join(", ")}
+                      {m.generatedBy ? ` · ${m.generatedBy}` : ""}
+                    </span>
+                  </div>
+                )}
               </div>
             )}
           </div>
         ))}
 
         {loading && (
-          <div className="flex items-center gap-2 text-xs text-slate-400">
-            <Bot className="h-4 w-4 animate-pulse text-cyan-400" />
-            Querying indexed frames & entity memory...
+          <div className="border-l border-white/[0.14] pl-4 text-xs text-zinc-500">
+            Querying indexed frames and entity memory…
           </div>
         )}
       </div>
@@ -220,7 +207,7 @@ export function AskSentinelChat({
           e.preventDefault();
           sendQuestion(input);
         }}
-        className="flex items-center gap-2 border-t border-slate-800/80 bg-slate-900/60 p-3"
+        className="flex items-center gap-2 border-t border-white/[0.07] bg-[#0c0d10] p-3"
       >
         <input
           id="ask-sentinel-input"
@@ -229,16 +216,16 @@ export function AskSentinelChat({
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask about objects, repeat vehicles, midnight events, or drone health..."
-          className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-500/60 focus:outline-none"
+          placeholder="Ask about objects, repeat vehicles, midnight events, or drone health…"
+          className="flex-1 rounded-md border border-white/[0.1] bg-[#111216] px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 transition-colors focus:border-white/[0.28]"
         />
         <button
           type="submit"
           disabled={loading || !input.trim()}
-          className="flex items-center gap-1.5 rounded-lg bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:opacity-50"
+          aria-label="Send question"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-zinc-100 text-zinc-950 transition-opacity hover:bg-white active:scale-[0.97] disabled:opacity-40"
         >
-          <Send className="h-3.5 w-3.5" />
-          Ask
+          <ArrowUp className="h-4 w-4" />
         </button>
       </form>
     </div>

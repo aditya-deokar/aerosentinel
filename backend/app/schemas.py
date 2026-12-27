@@ -62,14 +62,17 @@ class TelemetryPacket(BaseModel):
 
 
 class DetectedObject(BaseModel):
-    """Structured object observation with optional normalized ground-plane footpoint."""
+    """Structured object observation with optional normalized bbox & ground-plane footpoint."""
 
     object_type: str
+    subtype: str | None = None
     color: str | None = None
     make_model: str | None = None
     count: int = Field(default=1, ge=1)
     confidence: float = Field(default=0.9, ge=0.0, le=1.0)
+    attribute_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     track_key: str | None = None
+    bbox_norm: tuple[float, float, float, float] | None = None
     foot_point_norm: tuple[float, float] | None = None
     whitelisted: bool = False
 
@@ -77,6 +80,20 @@ class DetectedObject(BaseModel):
     @classmethod
     def _clean_type(cls, v: str) -> str:
         return v.strip().lower()
+
+    @field_validator("bbox_norm")
+    @classmethod
+    def _validate_bbox_norm(
+        cls, v: tuple[float, float, float, float] | None
+    ) -> tuple[float, float, float, float] | None:
+        if v is None:
+            return None
+        x1, y1, x2, y2 = (float(c) for c in v)
+        if not (0.0 <= x1 < x2 <= 1.0 and 0.0 <= y1 < y2 <= 1.0):
+            raise ValueError(
+                f"bbox_norm must satisfy 0 <= x1 < x2 <= 1 and 0 <= y1 < y2 <= 1, got {v}"
+            )
+        return (x1, y1, x2, y2)
 
     @field_validator("foot_point_norm")
     @classmethod
@@ -121,7 +138,10 @@ class StructuredObservation(BaseModel):
 
 
 class EntityRecord(BaseModel):
-    """Persistent cross-frame tracked entity within a session."""
+    """Persistent cross-frame tracked entity within a session.
+
+    Note: track_key / entity_id represents a temporary continuity ID, not verified real-world identity.
+    """
 
     entity_id: str
     session_id: str
@@ -136,8 +156,37 @@ class EntityRecord(BaseModel):
     positions: list[tuple[float, float]] = Field(default_factory=list)
     timestamps: list[datetime] = Field(default_factory=list)
     whitelisted: bool = False
+    track_status: Literal["active", "closed"] = "active"
+    is_temporary_id: bool = True
 
     @field_validator("first_seen", "last_seen", mode="before")
+    @classmethod
+    def _norm_ts(cls, v: datetime | str) -> datetime:
+        return normalize_timestamp(v)
+
+
+class EventRecord(BaseModel):
+    """Durable Event-level memory aggregating one or more frame observations."""
+
+    event_id: str
+    session_id: str
+    event_type: str
+    title: str
+    summary: str
+    zone: str
+    zones_visited: list[str] = Field(default_factory=list)
+    entity_id: str | None = None
+    track_status: Literal["active", "closed"] = "active"
+    started_at: datetime
+    ended_at: datetime
+    duration_sec: float = Field(default=0.0, ge=0.0)
+    frame_ids: list[str] = Field(default_factory=list)
+    severity_hint: Severity | None = None
+    is_anomalous: bool = False
+    pattern_note: str | None = None
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("started_at", "ended_at", mode="before")
     @classmethod
     def _norm_ts(cls, v: datetime | str) -> datetime:
         return normalize_timestamp(v)
@@ -157,7 +206,9 @@ class AlertRecord(BaseModel):
     recommended_action: str
     evidence_frame_ids: list[str] = Field(default_factory=list)
     entity_id: str | None = None
+    event_id: str | None = None
     telemetry_snapshot: dict[str, Any] | None = None
+    decision_trace: dict[str, Any] | None = None
     timestamp: datetime
     acknowledged: bool = False
 

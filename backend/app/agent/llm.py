@@ -4,6 +4,7 @@ import json
 import logging
 import re
 import time
+from pathlib import Path
 from typing import Any, Literal
 
 from app.agent.prompts import (
@@ -11,7 +12,7 @@ from app.agent.prompts import (
     OBSERVATION_PROMPT_V2,
     PURE_LLM_ALERT_PROMPT,
 )
-from app.config import Settings, settings as default_settings
+from app.config import PROJECT_ROOT, Settings, settings as default_settings
 from app.rules import RuleMatch
 from app.schemas import (
     DetectedObject,
@@ -72,7 +73,11 @@ def _detect_activity(desc_lower: str) -> str:
         return "dropout"
     if "return-to-home" in desc_lower or ("returning" in desc_lower and "battery" in desc_lower):
         return "returning_home"
-    if "charging" in desc_lower or "recharge" in desc_lower or "landed on dock" in desc_lower:
+    if (
+        re.search(r"\bcharging\b(?!\s+(?:box|dock|pad|station))", desc_lower)
+        or "recharge" in desc_lower
+        or "landed on dock" in desc_lower
+    ):
         return "charging"
     if "loitering" in desc_lower or "pacing" in desc_lower or "lingering" in desc_lower:
         return "loitering"
@@ -145,8 +150,17 @@ def _build_summary_line(frame: FrameInput, objects: list[DetectedObject], zone: 
         if lead.count > 1:
             label = f"{lead.count} {lead.object_type}s"
         return f"{label} ({activity.replace('_', ' ')}) at {zone_str}, {time_str}."
-    cleaned = frame.description.strip().rstrip(".")
-    return f"{cleaned} ({time_str})."
+    # Concise factual headline for objectless frames (avoids duplicating description verbatim)
+    activity_headlines = {
+        "dropout": f"Telemetry signal dropout at {zone_str}, {time_str}.",
+        "returning_home": f"Low-battery return to {zone_str}, {time_str}.",
+        "charging": f"Drone charging at {zone_str}, {time_str}.",
+        "clear": f"Clear sweep at {zone_str}, {time_str}.",
+    }
+    if activity in activity_headlines:
+        return activity_headlines[activity]
+    act_str = activity.replace("_", " ").capitalize()
+    return f"{act_str} at {zone_str}, {time_str}."
 
 
 def fallback_extract_observation(frame: FrameInput) -> StructuredObservation:
@@ -267,6 +281,30 @@ def compact_telemetry_str(telemetry: TelemetryPacket | None, stale: bool = False
     )
 
 
+AERIAL_FRAMES_ROOT = (PROJECT_ROOT / "frontend" / "public" / "aerial_frames").resolve()
+
+
+def _load_local_frame_bytes(image_url: str | None) -> tuple[bytes, str] | None:
+    """Safely resolve local aerial JPEG bytes for multimodal Gemini Vision calls.
+
+    Rejects any path traversal outside frontend/public/aerial_frames/.
+    """
+    if not image_url or not image_url.startswith("/aerial_frames/"):
+        return None
+    rel = image_url.removeprefix("/aerial_frames/").strip()
+    if not rel or ".." in rel or "/" in rel or "\\" in rel:
+        return None
+    candidate = (AERIAL_FRAMES_ROOT / rel).resolve()
+    try:
+        candidate.relative_to(AERIAL_FRAMES_ROOT)
+    except ValueError:
+        return None
+    if not candidate.is_file():
+        return None
+    mime = "image/png" if candidate.suffix.lower() == ".png" else "image/jpeg"
+    return candidate.read_bytes(), mime
+
+
 class LLMClient:
     """Gemini Flash JSON client with automatic deterministic fallback & telemetry metrics."""
 
@@ -285,14 +323,24 @@ class LLMClient:
         effective = mode_override or self.cfg.llm_mode
         return effective in ("live", "hybrid") and self.cfg.gemini_configured
 
-    def _generate_json(self, prompt: str) -> tuple[dict[str, Any], float, int]:
+    def _generate_json(
+        self, prompt: str, *, image_payload: tuple[bytes, str] | None = None
+    ) -> tuple[dict[str, Any], float, int]:
         from google.genai import types
 
         t0 = time.perf_counter()
         client = self._get_client()
+        contents: Any = (
+            [
+                types.Part.from_bytes(data=image_payload[0], mime_type=image_payload[1]),
+                prompt,
+            ]
+            if image_payload is not None
+            else prompt
+        )
         resp = client.models.generate_content(
             model=self.cfg.gemini_model,
-            contents=prompt,
+            contents=contents,
             config=types.GenerateContentConfig(response_mime_type="application/json"),
         )
         latency_ms = (time.perf_counter() - t0) * 1000.0
@@ -312,6 +360,8 @@ class LLMClient:
         mode_override: Literal["live", "fallback", "hybrid"] | None = None,
     ) -> tuple[StructuredObservation, dict[str, Any]]:
         t0 = time.perf_counter()
+        image_payload = _load_local_frame_bytes(frame.image_url)
+        has_image = image_payload is not None
         if self._should_use_live(mode_override):
             try:
                 cv_hints = json.dumps([o.model_dump() for o in frame.detected_objects_hint])
@@ -322,7 +372,9 @@ class LLMClient:
                     telemetry_compact=compact_telemetry_str(telemetry, telemetry_stale),
                     cv_hints=cv_hints if frame.detected_objects_hint else "none",
                 )
-                parsed, latency_ms, tokens = self._generate_json(prompt)
+                parsed, latency_ms, tokens = self._generate_json(
+                    prompt, image_payload=image_payload
+                )
                 objs = (
                     list(frame.detected_objects_hint)
                     if frame.detected_objects_hint
@@ -336,7 +388,12 @@ class LLMClient:
                     risk_hint=parsed.get("risk_hint"),
                     extraction_source="cv_plus_llm" if frame.detected_objects_hint else "llm",
                 )
-                return obs, {"used_llm": True, "latency_ms": round(latency_ms, 2), "tokens": tokens}
+                return obs, {
+                    "used_llm": True,
+                    "has_image_input": has_image,
+                    "latency_ms": round(latency_ms, 2),
+                    "tokens": tokens,
+                }
             except Exception as exc:
                 logger.warning("LLM observation extraction failed for %s: %s", frame.frame_id, exc)
                 if (mode_override or self.cfg.llm_mode) == "live":
@@ -344,7 +401,12 @@ class LLMClient:
 
         obs = fallback_extract_observation(frame)
         latency_ms = (time.perf_counter() - t0) * 1000.0
-        return obs, {"used_llm": False, "latency_ms": round(latency_ms, 2), "tokens": 0}
+        return obs, {
+            "used_llm": False,
+            "has_image_input": has_image,
+            "latency_ms": round(latency_ms, 2),
+            "tokens": 0,
+        }
 
     def enrich_alert(
         self,

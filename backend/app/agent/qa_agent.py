@@ -9,6 +9,7 @@ from app.agent.llm import LLMClient
 from app.config import settings
 from app.db import Database
 from app.schemas import QAResponse
+from app.simulator import load_zones
 
 _FRAME_ID_RE = re.compile(r"\b(?:F\d+|AV\d+|INJ\d+[A-Z]?)\b")
 _TIME_RANGE_RE = re.compile(
@@ -129,6 +130,56 @@ def tool_list_alerts(
             "evidence_frame_ids": a.evidence_frame_ids,
         }
         for a in alerts
+    ]
+
+
+def tool_get_event_history(
+    database: Database,
+    session_id: str,
+    *,
+    event_type: str | None = None,
+    zone: str | None = None,
+) -> list[dict[str, Any]]:
+    events = database.list_events(session_id, event_type=event_type, zone=zone)
+    return [
+        {
+            "event_id": ev.event_id,
+            "event_type": ev.event_type,
+            "title": ev.title,
+            "summary": ev.summary,
+            "zone": ev.zone,
+            "zones_visited": ev.zones_visited,
+            "started_at": ev.started_at.strftime("%Y-%m-%d %H:%M"),
+            "ended_at": ev.ended_at.strftime("%Y-%m-%d %H:%M"),
+            "duration_sec": ev.duration_sec,
+            "is_anomalous": ev.is_anomalous,
+            "severity_hint": ev.severity_hint,
+            "frame_ids": ev.frame_ids,
+            "pattern_note": ev.pattern_note,
+        }
+        for ev in events
+    ]
+
+
+def tool_get_zone_details(
+    zones: list[dict[str, Any]] | None = None,
+    zone_id: str | None = None,
+) -> list[dict[str, Any]]:
+    active_zones = zones if zones is not None else load_zones()
+    selected = (
+        [z for z in active_zones if z.get("id") == zone_id]
+        if zone_id
+        else active_zones
+    )
+    return [
+        {
+            "id": z["id"],
+            "name": z["name"],
+            "type": z["type"],
+            "restricted": bool(z.get("restricted")),
+            "radius_m": z.get("radius_m"),
+        }
+        for z in selected
     ]
 
 
@@ -286,6 +337,8 @@ def _build_fallback_answer(
     question: str,
     absent_subject: str | None,
     entities: list[dict[str, Any]],
+    events: list[dict[str, Any]],
+    zone_details: list[dict[str, Any]],
     alerts: list[dict[str, Any]],
     frames: list[dict[str, Any]],
     stats: dict[str, Any],
@@ -298,6 +351,47 @@ def _build_fallback_answer(
             f"No recorded evidence in this session shows a {absent_subject}. "
             f"I checked all {stats['frame_count']} indexed frames and found no matching observations.",
             [],
+        )
+
+    # Zone / restricted policy lookup
+    if zone_details and any(k in q_low for k in ("which zone", "zones are restricted", "restricted zone", "geofence", "what zones")):
+        restricted = [z["name"] for z in zone_details if z["restricted"]]
+        all_names = [z["name"] for z in zone_details]
+        return (
+            f"Monitored zones ({len(all_names)}): {', '.join(all_names)}. "
+            f"**Restricted geofenced zone(s)**: {', '.join(restricted) if restricted else 'none'}.",
+            [],
+        )
+
+    # Vehicle stay / duration question using Event-level memory
+    if events and any(k in q_low for k in ("how long", "stay", "duration", "timeline", "what events", "events happened")):
+        selected = events
+        if filters["object_type"] in ("truck", "van", "car"):
+            veh_evts = [e for e in events if e["event_type"] in ("vehicle_visit", "delivery_drop")]
+            if veh_evts:
+                selected = veh_evts
+        # Prioritize anomalous events so critical incidents are never truncated behind routine ones
+        ordered = sorted(
+            selected,
+            key=lambda e: (not e["is_anomalous"], e["started_at"]),
+        )
+        cites: list[str] = []
+        lines: list[str] = []
+        shown = ordered[:8]
+        for ev in shown:
+            dur_m = ev["duration_sec"] / 60.0
+            dur_txt = f"{dur_m:.1f} min" if dur_m >= 1.0 else f"{int(ev['duration_sec'])}s"
+            tag = " [anomalous]" if ev["is_anomalous"] else ""
+            lines.append(f"**{ev['title']}**{tag} ({ev['started_at'].split(' ')[1]}–{ev['ended_at'].split(' ')[1]}, {dur_txt})")
+            cites.extend(ev["frame_ids"][:2])
+        unique_cites = list(dict.fromkeys(cites))[:8]
+        cite_str = ", ".join(f"[Frame {fid}]" for fid in unique_cites)
+        more_note = f" (showing {len(shown)} of {len(selected)})" if len(selected) > len(shown) else ""
+        return (
+            f"Recorded {len(selected)} lifecycle event{'s' if len(selected) != 1 else ''}{more_note}: "
+            + "; ".join(lines)
+            + (f" ({cite_str})." if cite_str else "."),
+            unique_cites,
         )
 
     # Entity visit / repeat question (only when matched entities align with query intent)
@@ -414,6 +508,7 @@ def answer_question(
     question: str,
     *,
     llm_client: LLMClient | None = None,
+    zones: list[dict[str, Any]] | None = None,
     mode_override: Literal["live", "fallback", "hybrid"] | None = None,
 ) -> QAResponse:
     """Answer a follow-up question strictly from indexed DB evidence with validated citations."""
@@ -459,6 +554,22 @@ def answer_question(
         evidence["alerts"] = alerts
         for a in alerts:
             valid_frame_ids.update(a["evidence_frame_ids"])
+
+    # 3b. Event-level lifecycle lookup for stay/duration/events questions
+    events: list[dict[str, Any]] = []
+    if any(k in q_low for k in ("event", "how long", "stay", "duration", "timeline", "happened", "visit", "activity")):
+        events = tool_get_event_history(database, session_id, zone=filters["zone"])
+        tools_used.append("get_event_history")
+        evidence["events"] = events
+        for ev in events:
+            valid_frame_ids.update(ev["frame_ids"])
+
+    # 3c. Zone & geofence metadata lookup
+    zone_details: list[dict[str, Any]] = []
+    if any(k in q_low for k in ("zone", "geofence", "restricted", "boundary", "policy")):
+        zone_details = tool_get_zone_details(zones, zone_id=filters["zone"])
+        tools_used.append("get_zone_details")
+        evidence["zones"] = zone_details
 
     # 4. Hybrid frame search
     search_hits: list[dict[str, Any]] = []
@@ -507,6 +618,8 @@ def answer_question(
             question=question,
             absent_subject=absent_subject,
             entities=entities,
+            events=events,
+            zone_details=zone_details,
             alerts=alerts,
             frames=search_hits,
             stats=stats,

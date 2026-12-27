@@ -34,6 +34,7 @@ def build_session_digest(database: Database, session_id: str) -> dict[str, Any]:
     session = database.get_session(session_id)
     frames = database.list_frames(session_id)
     entities = database.list_entities(session_id)
+    events = database.list_events(session_id)
     alerts = database.list_alerts(session_id)
 
     alert_counts: dict[str, int] = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0}
@@ -90,6 +91,8 @@ def build_session_digest(database: Database, session_id: str) -> dict[str, Any]:
         "top_entities": top_entities,
         "alert_counts": alert_counts,
         "total_alerts": len(alerts),
+        "event_count": len(events),
+        "anomalous_event_count": sum(1 for ev in events if ev.is_anomalous),
         "key_alerts": key_alerts,
         "drone_health": {
             "min_battery_pct": round(min(batteries), 1) if batteries else None,

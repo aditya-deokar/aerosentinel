@@ -2,9 +2,11 @@ import type {
   AlertRecord,
   AnalyticsData,
   EntityRecord,
+  EventRecord,
   ExperimentsResponse,
   FrameDetailResponse,
   InjectKind,
+  PoliciesResponse,
   QAResponse,
   ReplayState,
   SearchHit,
@@ -36,6 +38,7 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   getZones: () => fetchJson<{ zones: ZoneDef[] }>("/api/zones"),
+  getPolicies: () => fetchJson<PoliciesResponse>("/api/policies"),
   getSessions: () => fetchJson<{ sessions: SessionInfo[] }>("/api/sessions"),
   getSummary: (sessionId: string, refresh = false) =>
     fetchJson<SessionSummary>(
@@ -73,6 +76,10 @@ export const api = {
   getEntities: (sessionId: string) =>
     fetchJson<{ count: number; entities: EntityRecord[] }>(
       `/api/sessions/${encodeURIComponent(sessionId)}/entities`
+    ),
+  getEvents: (sessionId: string) =>
+    fetchJson<{ count: number; events: EventRecord[] }>(
+      `/api/sessions/${encodeURIComponent(sessionId)}/events`
     ),
   getAlerts: (sessionId: string, severity?: string) =>
     fetchJson<{

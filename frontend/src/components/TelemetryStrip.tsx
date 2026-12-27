@@ -1,14 +1,5 @@
 "use client";
 
-import {
-  Battery,
-  Compass,
-  Gauge,
-  Navigation,
-  PlaneLanding,
-  Wifi,
-  WifiOff,
-} from "lucide-react";
 import type { IndexedFrame } from "@/lib/types";
 
 interface TelemetryStripProps {
@@ -20,74 +11,80 @@ export function TelemetryStrip({ frame }: TelemetryStripProps) {
   const stale = frame?.telemetry_stale ?? false;
   const batLow = tel ? tel.battery_pct < 20 : false;
 
-  const cards = [
+  const metrics: {
+    label: string;
+    value: string;
+    sub?: string;
+    tone?: string;
+    warn?: boolean;
+  }[] = [
     {
       label: "Altitude",
-      value: tel ? `${tel.altitude_m.toFixed(1)} m` : "—",
-      icon: Navigation,
-      tone: "text-cyan-400",
+      value: tel ? `${tel.altitude_m.toFixed(1)}` : "—",
+      sub: tel ? "m AGL" : undefined,
     },
     {
-      label: "Speed",
-      value: tel ? `${tel.speed_ms.toFixed(1)} m/s` : "—",
-      icon: Gauge,
-      tone: "text-sky-400",
+      label: "Ground Speed",
+      value: tel ? `${tel.speed_ms.toFixed(1)}` : "—",
+      sub: tel ? "m/s" : undefined,
     },
     {
       label: "Battery",
       value: tel ? `${tel.battery_pct.toFixed(0)}%` : "—",
-      icon: Battery,
-      tone: batLow ? "text-rose-400" : "text-emerald-400",
+      sub: batLow ? "Low — RTH" : tel ? "nominal" : undefined,
+      tone: batLow ? "text-red-400" : "text-zinc-100",
       warn: batLow,
     },
     {
       label: "Heading",
       value: tel ? `${tel.heading_deg.toFixed(0)}°` : "—",
-      icon: Compass,
-      tone: "text-indigo-400",
+      sub: tel ? "true" : undefined,
     },
     {
-      label: "Dock / Flight",
-      value: tel ? `${tel.flight_status.replace("_", " ")}` : "—",
-      icon: PlaneLanding,
-      tone: "text-slate-300",
+      label: "Flight State",
+      value: tel ? tel.flight_status.replaceAll("_", " ") : "—",
+      sub: tel ? tel.dock_status : undefined,
+      tone: "text-zinc-100 capitalize",
     },
     {
-      label: "Telemetry Link",
-      value: stale ? "STALE GAP" : frame ? "Synced" : "—",
-      icon: stale ? WifiOff : Wifi,
-      tone: stale ? "text-amber-400" : "text-emerald-400",
+      label: "Datalink",
+      value: stale ? "STALE" : frame ? "Synced" : "—",
+      sub: stale ? "packet gap" : frame ? frame.frame_id : undefined,
+      tone: stale ? "text-amber-400" : frame ? "text-emerald-400" : "text-zinc-100",
       warn: stale,
     },
   ];
 
   return (
-    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-      {cards.map((c) => {
-        const Icon = c.icon;
-        return (
+    <div className="overflow-hidden rounded-lg border border-white/[0.08] bg-[#111216]">
+      <div className="grid grid-cols-2 divide-y divide-white/[0.06] sm:grid-cols-3 sm:divide-y-0 lg:grid-cols-6 lg:divide-x">
+        {metrics.map((m) => (
           <div
-            key={c.label}
-            className={`rounded-xl border px-3 py-2.5 ${
-              c.warn
-                ? "border-amber-500/40 bg-amber-500/10"
-                : "border-slate-800/80 bg-slate-900/70"
+            key={m.label}
+            className={`px-4 py-3 ${
+              m.warn ? "bg-amber-500/[0.05]" : ""
             }`}
           >
-            <div className="flex items-center justify-between text-[11px] text-slate-400">
-              <span>{c.label}</span>
-              <Icon className={`h-3.5 w-3.5 ${c.tone}`} />
+            <div className="text-[0.625rem] font-medium uppercase tracking-[0.08em] text-zinc-500">
+              {m.label}
             </div>
-            <div
-              className={`mt-1 truncate font-mono text-sm font-semibold capitalize tabular-nums ${
-                c.warn ? "text-amber-200" : "text-slate-100"
-              }`}
-            >
-              {c.value}
+            <div className="mt-1 flex items-baseline gap-1.5">
+              <span
+                className={`font-mono text-base font-semibold tracking-tight tabular-nums ${
+                  m.tone || "text-zinc-100"
+                }`}
+              >
+                {m.value}
+              </span>
+              {m.sub && (
+                <span className="truncate text-[0.6875rem] text-zinc-500">
+                  {m.sub}
+                </span>
+              )}
             </div>
           </div>
-        );
-      })}
+        ))}
+      </div>
     </div>
   );
 }

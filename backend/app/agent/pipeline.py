@@ -12,11 +12,13 @@ from app.config import Settings, settings as default_settings
 from app.db import Database, db as default_db
 from app.embeddings import build_searchable_text
 from app.entities import update_session_entities
-from app.fusion import bind_telemetry, build_fusion_context
+from app.events import aggregate_frame_events
+from app.fusion import bind_telemetry, build_fusion_context, compute_dwell_seconds, compute_path_linearity
 from app.rules import RuleEngine
 from app.schemas import (
     AlertRecord,
     EntityRecord,
+    EventRecord,
     FrameInput,
     IndexedFrameRecord,
     SessionMode,
@@ -30,17 +32,21 @@ from app.simulator import load_zones
 class PipelineFrameResult:
     frame: IndexedFrameRecord
     entities: list[EntityRecord] = field(default_factory=list)
+    events: list[EventRecord] = field(default_factory=list)
     alerts: list[tuple[AlertRecord, bool]] = field(default_factory=list)
+    decision_route: Literal["persist_only", "escalate_alert"] = "persist_only"
     llm_calls: int = 0
     total_latency_ms: float = 0.0
     total_tokens: int = 0
 
 
 class AeroSentinelPipeline:
-    """5-node LangGraph StateGraph for drone frame understanding, memory, and alerting.
+    """Conditional 3-layer LangGraph StateGraph for drone frame intelligence.
 
-    Graph topology (adapted from evISR_Intelligence/agents/swarm_graph.py):
-        observe -> fuse -> memory -> security_analyst -> persist_and_alert -> END
+    Graph topology:
+        observe -> fuse -> memory_and_events -> evaluate_policy
+            |-- (matches > 0) -> enrich_and_alert -> END
+            |-- (matches == 0) -> persist_only -> END
     """
 
     def __init__(
@@ -64,17 +70,30 @@ class AeroSentinelPipeline:
         workflow = StateGraph(AnalysisState)
         workflow.add_node("observe", self._observe_node)
         workflow.add_node("fuse", self._fuse_node)
-        workflow.add_node("memory", self._memory_node)
-        workflow.add_node("security_analyst", self._security_analyst_node)
-        workflow.add_node("persist_and_alert", self._persist_and_alert_node)
+        workflow.add_node("memory_and_events", self._memory_and_events_node)
+        workflow.add_node("evaluate_policy", self._evaluate_policy_node)
+        workflow.add_node("enrich_and_alert", self._enrich_and_alert_node)
+        workflow.add_node("persist_only", self._persist_only_node)
 
         workflow.set_entry_point("observe")
         workflow.add_edge("observe", "fuse")
-        workflow.add_edge("fuse", "memory")
-        workflow.add_edge("memory", "security_analyst")
-        workflow.add_edge("security_analyst", "persist_and_alert")
-        workflow.add_edge("persist_and_alert", END)
+        workflow.add_edge("fuse", "memory_and_events")
+        workflow.add_edge("memory_and_events", "evaluate_policy")
+        workflow.add_conditional_edges(
+            "evaluate_policy",
+            self._route_decision,
+            {
+                "escalate_alert": "enrich_and_alert",
+                "persist_only": "persist_only",
+            },
+        )
+        workflow.add_edge("enrich_and_alert", END)
+        workflow.add_edge("persist_only", END)
         return workflow.compile()
+
+    @staticmethod
+    def _route_decision(state: AnalysisState) -> Literal["escalate_alert", "persist_only"]:
+        return state.get("decision_route", "persist_only")
 
     def _observe_node(self, state: AnalysisState) -> dict[str, Any]:
         frame = state["frame"]
@@ -91,6 +110,7 @@ class AeroSentinelPipeline:
         )
         return {
             "observation": obs,
+            "has_image_input": bool(meta.get("has_image_input")),
             "llm_calls": state.get("llm_calls", 0) + (1 if meta["used_llm"] else 0),
             "total_latency_ms": state.get("total_latency_ms", 0.0) + meta["latency_ms"],
             "total_tokens": state.get("total_tokens", 0) + meta["tokens"],
@@ -107,7 +127,7 @@ class AeroSentinelPipeline:
         )
         return {"fusion_ctx": fusion_ctx}
 
-    def _memory_node(self, state: AnalysisState) -> dict[str, Any]:
+    def _memory_and_events_node(self, state: AnalysisState) -> dict[str, Any]:
         frame = state["frame"]
         obs = state["observation"]
         fusion_ctx = state["fusion_ctx"]
@@ -120,15 +140,27 @@ class AeroSentinelPipeline:
             objects=obs.objects,
             activity=obs.activity,
         )
-        return {"touched_entities": touched}
+        events, entity_event_map = aggregate_frame_events(
+            database=self.db,
+            session_id=state["session_id"],
+            frame_id=frame.frame_id,
+            event_ts=frame.timestamp,
+            observation=obs,
+            fusion_ctx=fusion_ctx,
+            touched_entities=touched,
+        )
+        return {
+            "touched_entities": touched,
+            "touched_events": events,
+            "entity_event_map": entity_event_map,
+        }
 
-    def _security_analyst_node(self, state: AnalysisState) -> dict[str, Any]:
+    def _evaluate_policy_node(self, state: AnalysisState) -> dict[str, Any]:
         frame = state["frame"]
         obs = state["observation"]
         fusion_ctx = state["fusion_ctx"]
         touched = state.get("touched_entities", [])
 
-        # Deterministic rule evaluation (zero LLM hallucinations)
         matches = self.rule_engine.evaluate(
             observation=obs,
             fusion_ctx=fusion_ctx,
@@ -136,45 +168,12 @@ class AeroSentinelPipeline:
             frame_id=frame.frame_id,
             timestamp=frame.timestamp,
         )
-        entity_by_id = {e.entity_id: e for e in touched}
+        route: Literal["escalate_alert", "persist_only"] = (
+            "escalate_alert" if matches else "persist_only"
+        )
+        return {"rule_matches": matches, "decision_route": route}
 
-        llm_calls = state.get("llm_calls", 0)
-        latency_ms = state.get("total_latency_ms", 0.0)
-        tokens = state.get("total_tokens", 0)
-        enriched: list[dict[str, Any]] = []
-
-        # Only call LLM enrichment when a deterministic rule actually fired!
-        for match in matches:
-            ent = entity_by_id.get(match.entity_id) if match.entity_id else None
-            expl, action, meta = self.llm.enrich_alert(
-                match=match,
-                frame=frame,
-                entity=ent,
-                telemetry=fusion_ctx.get("telemetry"),
-                telemetry_stale=bool(fusion_ctx.get("telemetry_stale")),
-                after_hours=bool(fusion_ctx.get("after_hours")),
-                mode_override=state.get("llm_mode"),
-            )
-            llm_calls += 1 if meta["used_llm"] else 0
-            latency_ms += meta["latency_ms"]
-            tokens += meta["tokens"]
-            enriched.append(
-                {
-                    "match": match,
-                    "explanation": expl,
-                    "recommended_action": action,
-                }
-            )
-
-        return {
-            "rule_matches": matches,
-            "enriched_matches": enriched,
-            "llm_calls": llm_calls,
-            "total_latency_ms": latency_ms,
-            "total_tokens": tokens,
-        }
-
-    def _persist_and_alert_node(self, state: AnalysisState) -> dict[str, Any]:
+    def _persist_frame_record(self, state: AnalysisState) -> IndexedFrameRecord:
         frame = state["frame"]
         obs = state["observation"]
         fusion_ctx = state["fusion_ctx"]
@@ -215,21 +214,113 @@ class AeroSentinelPipeline:
             searchable_text=searchable,
         )
         force_fb = state.get("llm_mode") == "fallback" or not self.cfg.gemini_configured
-        saved_frame = self.db.upsert_frame(record, force_fallback_embedding=force_fb)
+        return self.db.upsert_frame(record, force_fallback_embedding=force_fb)
 
+    def _persist_only_node(self, state: AnalysisState) -> dict[str, Any]:
+        saved_frame = self._persist_frame_record(state)
+        return {"stored_frame": saved_frame, "emitted_alerts": []}
+
+    def _enrich_and_alert_node(self, state: AnalysisState) -> dict[str, Any]:
+        saved_frame = self._persist_frame_record(state)
+        frame = state["frame"]
+        obs = state["observation"]
+        fusion_ctx = state["fusion_ctx"]
+        touched = state.get("touched_entities", [])
+        events = state.get("touched_events", [])
+        entity_event_map = state.get("entity_event_map", {})
+        telemetry: TelemetryPacket | None = fusion_ctx.get("telemetry")
+        stale = bool(fusion_ctx.get("telemetry_stale"))
+        after_hours = bool(fusion_ctx.get("after_hours"))
+        in_restricted = bool(fusion_ctx.get("in_restricted_zone"))
+        session_id = state["session_id"]
+
+        entity_by_id = {e.entity_id: e for e in touched}
+        event_by_id = {ev.event_id: ev for ev in events}
+        tel_event = next((ev for ev in events if ev.event_type == "telemetry_event"), None)
+
+        llm_calls = state.get("llm_calls", 0)
+        latency_ms = state.get("total_latency_ms", 0.0)
+        tokens = state.get("total_tokens", 0)
         emitted: list[tuple[AlertRecord, bool]] = []
-        for item in state.get("enriched_matches", []):
+        enriched_matches: list[dict[str, Any]] = []
+
+        for match in state.get("rule_matches", []):
+            ent = entity_by_id.get(match.entity_id) if match.entity_id else None
+            expl, action, meta = self.llm.enrich_alert(
+                match=match,
+                frame=frame,
+                entity=ent,
+                telemetry=telemetry,
+                telemetry_stale=stale,
+                after_hours=after_hours,
+                mode_override=state.get("llm_mode"),
+            )
+            llm_calls += 1 if meta["used_llm"] else 0
+            latency_ms += meta["latency_ms"]
+            tokens += meta["tokens"]
+
+            linked_event_id = (
+                entity_event_map.get(match.entity_id)
+                if match.entity_id
+                else (tel_event.event_id if match.rule_id == "telemetry_anomaly" and tel_event else None)
+            )
+            linked_event = event_by_id.get(linked_event_id) if linked_event_id else None
+            dwell_sec = round(compute_dwell_seconds(ent.timestamps), 1) if ent else 0.0
+            linearity = (
+                compute_path_linearity(ent.positions)
+                if (ent and len(ent.positions) >= 2)
+                else None
+            )
+
+            decision_trace = {
+                "perception": {
+                    "source": obs.extraction_source,
+                    "frame_id": frame.frame_id,
+                    "object_count": sum(o.count for o in obs.objects),
+                    "has_image_input": bool(state.get("has_image_input")),
+                    "summary_line": obs.summary_line,
+                },
+                "temporal": {
+                    "entity_id": ent.entity_id if ent else None,
+                    "entity_key": match.entity_key,
+                    "visit_count": ent.visit_count if ent else None,
+                    "dwell_sec": dwell_sec,
+                    "path_linearity": linearity,
+                    "event_id": linked_event_id,
+                    "pattern_note": linked_event.pattern_note if linked_event else None,
+                },
+                "policy": {
+                    "rule_id": match.rule_id,
+                    "severity": match.severity,
+                    "after_hours": after_hours,
+                    "in_restricted_zone": in_restricted,
+                    "thresholds": self._relevant_thresholds(match.rule_id),
+                },
+                "action": {
+                    "route": "escalate_alert",
+                    "llm_enriched": bool(meta["used_llm"]),
+                    "dedup_merged": False,
+                    "frame_count": 1,
+                    "escalated": False,
+                },
+            }
+
             alert, is_new = self.alert_manager.process_match(
                 session_id=session_id,
-                match=item["match"],
+                match=match,
                 frame_id=frame.frame_id,
                 event_ts=frame.timestamp,
                 telemetry=telemetry,
                 telemetry_stale=stale,
-                explanation_override=item["explanation"],
-                action_override=item["recommended_action"],
+                explanation_override=expl,
+                action_override=action,
+                event_id=linked_event_id,
+                decision_trace=decision_trace,
             )
             emitted.append((alert, is_new))
+            enriched_matches.append(
+                {"match": match, "explanation": expl, "recommended_action": action}
+            )
 
         if emitted:
             saved_frame = self.db.get_frame_by_id(session_id, frame.frame_id) or saved_frame
@@ -237,7 +328,32 @@ class AeroSentinelPipeline:
         return {
             "stored_frame": saved_frame,
             "emitted_alerts": emitted,
+            "enriched_matches": enriched_matches,
+            "llm_calls": llm_calls,
+            "total_latency_ms": latency_ms,
+            "total_tokens": tokens,
         }
+
+    def _relevant_thresholds(self, rule_id: str) -> dict[str, Any]:
+        if rule_id == "loitering":
+            return {
+                "dwell_sec": self.cfg.loiter_dwell_seconds,
+                "linearity_max": self.cfg.loiter_linearity_threshold,
+            }
+        if rule_id == "abandoned_object":
+            return {"dwell_sec": self.cfg.abandoned_object_seconds}
+        if rule_id == "crowd_threshold":
+            return {"people_min": self.cfg.crowd_threshold}
+        if rule_id == "after_hours_person":
+            return {"curfew": f"{self.cfg.after_hours_start:02d}:00-{self.cfg.after_hours_end:02d}:00"}
+        if rule_id == "telemetry_anomaly":
+            return {
+                "stale_window_sec": self.cfg.telemetry_stale_window_seconds,
+                "low_battery_pct": self.cfg.low_battery_threshold_pct,
+            }
+        if rule_id == "repeat_unknown_vehicle":
+            return {"visit_threshold": 2, "new_visit_gap_sec": 1800}
+        return {"restricted_polygon": True}
 
     def process_frame(
         self,
@@ -262,7 +378,9 @@ class AeroSentinelPipeline:
         return PipelineFrameResult(
             frame=final_state["stored_frame"],
             entities=final_state.get("touched_entities", []),
+            events=final_state.get("touched_events", []),
             alerts=final_state.get("emitted_alerts", []),
+            decision_route=final_state.get("decision_route", "persist_only"),
             llm_calls=final_state.get("llm_calls", 0),
             total_latency_ms=final_state.get("total_latency_ms", 0.0),
             total_tokens=final_state.get("total_tokens", 0),

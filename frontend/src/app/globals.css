@@ -1,21 +1,54 @@
 @import "tailwindcss";
 
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: #09090b;
+  --color-surface: #111216;
+  --color-surface-elevated: #17191f;
+  --color-line: rgba(255, 255, 255, 0.08);
+  --color-line-strong: rgba(255, 255, 255, 0.16);
+}
+
 :root {
   color-scheme: dark;
+  --dur-fast: 140ms;
+  --dur-menu: 180ms;
+  --dur-sheet: 240ms;
+  --ease-out-quart: cubic-bezier(0.165, 0.84, 0.44, 1);
 }
 
 html,
 body {
-  background-color: #070b14;
-  color: #e2e8f0;
+  background-color: #09090b;
+  color: #f4f4f5;
+  line-height: 1.5;
+  overflow-wrap: break-word;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle custom scrollbars for ops panels */
+/* Accessible keyboard focus indicator across all interactive elements */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #e4e4e7;
+  outline-offset: 2px;
+}
+
+/* Subtle matte scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -24,26 +57,67 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(71, 85, 105, 0.55);
+  background: rgba(161, 161, 170, 0.25);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.8);
+  background: rgba(161, 161, 170, 0.42);
 }
 
 @keyframes pulse-ring {
   0% {
     transform: scale(0.9);
-    opacity: 0.9;
+    opacity: 0.85;
   }
   100% {
-    transform: scale(2.1);
+    transform: scale(2.15);
     opacity: 0;
+  }
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0.6;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
   }
 }
 
 .alert-pulse-ring {
   transform-box: fill-box;
   transform-origin: center;
-  animation: pulse-ring 1.8s ease-out infinite;
+  animation: pulse-ring 1.9s ease-out infinite;
+}
+
+.dropdown-panel {
+  transform-origin: top right;
+  animation: menu-in var(--dur-menu) var(--ease-out-quart) both;
+}
+
+.drawer-panel {
+  animation: sheet-in var(--dur-sheet) var(--ease-out-quart) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

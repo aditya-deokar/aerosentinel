@@ -28,6 +28,7 @@ from app.schemas import (
     AlertRecord,
     DetectedObject,
     EntityRecord,
+    EventRecord,
     IndexedFrameRecord,
     SearchMode,
     SearchResult,
@@ -124,6 +125,32 @@ class EntityORM(Base):
     whitelisted = Column(Boolean, nullable=False, default=False)
 
 
+class EventORM(Base):
+    __tablename__ = "events"
+
+    id = Column(String, primary_key=True)
+    session_id = Column(String, nullable=False, index=True)
+    event_type = Column(String, nullable=False, index=True)
+    title = Column(String, nullable=False)
+    summary = Column(Text, nullable=False)
+    zone = Column(String, nullable=False, index=True)
+    zones_visited_json = Column(Text, nullable=False, default="[]")
+    entity_id = Column(String, nullable=True, index=True)
+    track_status = Column(String, nullable=False, default="active")
+    started_at = Column(DateTime, nullable=False, index=True)
+    ended_at = Column(DateTime, nullable=False)
+    duration_sec = Column(Float, nullable=False, default=0.0)
+    frame_ids_json = Column(Text, nullable=False, default="[]")
+    severity_hint = Column(String, nullable=True)
+    is_anomalous = Column(Boolean, nullable=False, default=False)
+    pattern_note = Column(Text, nullable=True)
+    metadata_json = Column(Text, nullable=False, default="{}")
+
+    __table_args__ = (
+        Index("ix_events_session_started", "session_id", "started_at"),
+    )
+
+
 class AlertORM(Base):
     __tablename__ = "alerts"
 
@@ -138,7 +165,9 @@ class AlertORM(Base):
     recommended_action = Column(Text, nullable=False)
     evidence_frame_ids_json = Column(Text, nullable=False, default="[]")
     entity_id = Column(String, nullable=True)
+    event_id = Column(String, nullable=True, index=True)
     telemetry_snapshot_json = Column(Text, nullable=True)
+    decision_trace_json = Column(Text, nullable=True)
     timestamp = Column(DateTime, nullable=False, index=True)
     acknowledged = Column(Boolean, nullable=False, default=False)
 
@@ -197,6 +226,28 @@ def _row_to_entity(row: EntityORM) -> EntityRecord:
     )
 
 
+def _row_to_event(row: EventORM) -> EventRecord:
+    return EventRecord(
+        event_id=row.id,
+        session_id=row.session_id,
+        event_type=row.event_type,
+        title=row.title,
+        summary=row.summary,
+        zone=row.zone,
+        zones_visited=json.loads(row.zones_visited_json or "[]"),
+        entity_id=row.entity_id,
+        track_status=row.track_status,  # type: ignore[arg-type]
+        started_at=row.started_at,
+        ended_at=row.ended_at,
+        duration_sec=float(row.duration_sec or 0.0),
+        frame_ids=json.loads(row.frame_ids_json or "[]"),
+        severity_hint=row.severity_hint,  # type: ignore[arg-type]
+        is_anomalous=bool(row.is_anomalous),
+        pattern_note=row.pattern_note,
+        metadata=json.loads(row.metadata_json or "{}"),
+    )
+
+
 def _row_to_alert(row: AlertORM) -> AlertRecord:
     return AlertRecord(
         alert_id=row.id,
@@ -210,8 +261,12 @@ def _row_to_alert(row: AlertORM) -> AlertRecord:
         recommended_action=row.recommended_action,
         evidence_frame_ids=json.loads(row.evidence_frame_ids_json or "[]"),
         entity_id=row.entity_id,
+        event_id=row.event_id,
         telemetry_snapshot=(
             json.loads(row.telemetry_snapshot_json) if row.telemetry_snapshot_json else None
+        ),
+        decision_trace=(
+            json.loads(row.decision_trace_json) if row.decision_trace_json else None
         ),
         timestamp=row.timestamp,
         acknowledged=bool(row.acknowledged),
@@ -275,6 +330,14 @@ class Database:
         Base.metadata.create_all(bind=self.engine)
         if self.is_sqlite:
             with self.engine.begin() as conn:
+                # Lightweight additive migration for pre-existing local SQLite DB files
+                existing_cols = {
+                    row[1] for row in conn.execute(text("PRAGMA table_info(alerts)")).fetchall()
+                }
+                if "event_id" not in existing_cols:
+                    conn.execute(text("ALTER TABLE alerts ADD COLUMN event_id VARCHAR"))
+                if "decision_trace_json" not in existing_cols:
+                    conn.execute(text("ALTER TABLE alerts ADD COLUMN decision_trace_json TEXT"))
                 conn.execute(
                     text(
                         """
@@ -341,6 +404,7 @@ class Database:
             s.query(FrameORM).filter(FrameORM.session_id == session_id).delete()
             s.query(TelemetryORM).filter(TelemetryORM.session_id == session_id).delete()
             s.query(EntityORM).filter(EntityORM.session_id == session_id).delete()
+            s.query(EventORM).filter(EventORM.session_id == session_id).delete()
             s.query(AlertORM).filter(AlertORM.session_id == session_id).delete()
             if self.is_sqlite:
                 s.execute(
@@ -560,6 +624,67 @@ class Database:
             return [_row_to_entity(r) for r in rows]
 
     # ------------------------------------------------------------------
+    # Events (Event-level memory lifecycle)
+    # ------------------------------------------------------------------
+
+    def upsert_event(self, record: EventRecord) -> EventRecord:
+        with self.session_scope() as s:
+            row = s.get(EventORM, record.event_id)
+            if row is None:
+                row = EventORM(
+                    id=record.event_id,
+                    session_id=record.session_id,
+                    event_type=record.event_type,
+                    title=record.title,
+                    summary=record.summary,
+                    zone=record.zone,
+                    started_at=record.started_at,
+                    ended_at=record.ended_at,
+                )
+                s.add(row)
+            row.event_type = record.event_type
+            row.title = record.title
+            row.summary = record.summary
+            row.zone = record.zone
+            row.zones_visited_json = json.dumps(record.zones_visited)
+            row.entity_id = record.entity_id
+            row.track_status = record.track_status
+            row.started_at = record.started_at
+            row.ended_at = record.ended_at
+            row.duration_sec = record.duration_sec
+            row.frame_ids_json = json.dumps(record.frame_ids)
+            row.severity_hint = record.severity_hint
+            row.is_anomalous = record.is_anomalous
+            row.pattern_note = record.pattern_note
+            row.metadata_json = json.dumps(record.metadata)
+            s.flush()
+            return _row_to_event(row)
+
+    def get_event_by_id(self, event_id: str) -> EventRecord | None:
+        with self.session_scope() as s:
+            row = s.get(EventORM, event_id)
+            return _row_to_event(row) if row else None
+
+    def list_events(
+        self,
+        session_id: str,
+        *,
+        event_type: str | None = None,
+        zone: str | None = None,
+        anomalous_only: bool = False,
+    ) -> list[EventRecord]:
+        with self.session_scope() as s:
+            q = s.query(EventORM).filter(EventORM.session_id == session_id)
+            if event_type:
+                q = q.filter(EventORM.event_type == event_type)
+            if zone:
+                q = q.filter(EventORM.zone == zone)
+            if anomalous_only:
+                q = q.filter(EventORM.is_anomalous.is_(True))
+            rows = q.order_by(EventORM.started_at.asc(), EventORM.id.asc()).all()
+            return [_row_to_event(r) for r in rows]
+
+    # ------------------------------------------------------------------
     # Alerts
     # ------------------------------------------------------------------
 
@@ -586,8 +711,12 @@ class Database:
             row.recommended_action = record.recommended_action
             row.evidence_frame_ids_json = json.dumps(record.evidence_frame_ids)
             row.entity_id = record.entity_id
+            row.event_id = record.event_id
             row.telemetry_snapshot_json = (
                 json.dumps(record.telemetry_snapshot) if record.telemetry_snapshot else None
+            )
+            row.decision_trace_json = (
+                json.dumps(record.decision_trace) if record.decision_trace else None
             )
             row.timestamp = record.timestamp
             row.acknowledged = record.acknowledged
